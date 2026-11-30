@@ -1,0 +1,12 @@
+{
+  "version": 3,
+  "routes": [
+    {
+      "src": "/(index\\.html|flutter_bootstrap\\.js|flutter_service_worker\\.js|version\\.json)",
+      "headers": { "cache-control": "no-cache" },
+      "continue": true
+    },
+    { "handle": "filesystem" },
+    { "src": "/(.*)", "dest": "/index.html" }
+  ]
+}
