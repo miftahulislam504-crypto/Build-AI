@@ -1,0 +1,82 @@
+# Minimal Supabase CLI config. The real project settings live in the Supabase dashboard.
+project_id = "build-ai"
+
+# The public API is called by the shop owner's own website with an API key, not a Supabase login.
+[functions.public-api]
+verify_jwt = false
+
+# embed-items is called by the app (user login) and by the database cron (service role key).
+[functions.embed-items]
+verify_jwt = true
+
+# The app's test chat and the owner's answers. Both need a signed-in owner.
+[functions.ai-playground]
+verify_jwt = true
+
+[functions.owner-answer]
+verify_jwt = true
+
+# Phase 4: the owner writes to the customer of an order (needs a signed-in owner).
+[functions.order-actions]
+verify_jwt = true
+
+# Phase 3: Messenger. Meta calls the webhook, the callback and the deletion URL itself, so none of them
+# can use a Supabase login. They protect themselves: the webhook and the deletion URL check Meta's
+# signature, the callback checks the secret "state" it handed out.
+[functions.messenger-webhook]
+verify_jwt = false
+
+[functions.facebook-callback]
+verify_jwt = false
+
+[functions.meta-data-deletion]
+verify_jwt = false
+
+# The owner's channel controls (signed-in owner) and the cron sweep (service role key).
+[functions.channels]
+verify_jwt = true
+
+[functions.channel-worker]
+verify_jwt = true
+
+# Phase 6: WhatsApp. Meta calls the webhook itself (it checks Meta's signature). The signup page calls
+# whatsapp-connect from a browser tab without a Supabase login; the secret "nonce" the app handed out is
+# the permission (it works once and expires after 30 minutes).
+[functions.whatsapp-webhook]
+verify_jwt = false
+
+[functions.whatsapp-connect]
+verify_jwt = false
+
+# Phase 7: couriers. The owner's courier controls (signed-in owner) and the cron that follows parcels
+# (service role key).
+[functions.couriers]
+verify_jwt = true
+
+[functions.courier-worker]
+verify_jwt = true
+
+# Phase 8: the fraud check network. A signed-in owner checks a phone number or reports a wrong flag.
+# (The AI agent reaches the network through the database, inside channel-worker and ai-playground.)
+[functions.fraud]
+verify_jwt = true
+
+# Phase 8 follow-up: a customer appeals against the record of their own number. No sign-in; the SMS code
+# (sent only to the number itself) is the proof. Limits are in fraud_settings.
+[functions.fraud-appeal]
+verify_jwt = false
+
+# Phase 11: billing. The billing page's server side (signed-in owner), the bKash message receiver (no login:
+# the shared secret BILLING_WEBHOOK_SECRET is the permission) and the plan end / reminder cron (service role key).
+[functions.billing]
+verify_jwt = true
+
+[functions.payment-webhook]
+verify_jwt = false
+
+[functions.billing-worker]
+verify_jwt = true
+
+# Phase 11: the Admin screens. A signed-in user who is also in the admins table (checked in the function).
+[functions.admin]
+verify_jwt = true

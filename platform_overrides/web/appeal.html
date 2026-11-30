@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Report a wrong parcel record - Build AI</title>
+  <style>
+    html, body { margin: 0; }
+    body {
+      font-family: Inter, "Noto Sans Bengali", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #fff; color: #000; padding: 24px; box-sizing: border-box;
+    }
+    main { max-width: 420px; margin: 0 auto; }
+    h1 { font-size: 20px; font-weight: 600; margin: 0 0 12px; }
+    p { font-size: 15px; line-height: 1.55; margin: 0 0 12px; color: #333; }
+    .small { font-size: 13px; color: #666; }
+    label { display: block; font-size: 14px; font-weight: 600; margin: 14px 0 6px; }
+    input, textarea {
+      font: inherit; font-size: 16px; width: 100%; box-sizing: border-box; padding: 11px 12px;
+      border: 1px solid #000; border-radius: 8px; background: #fff; color: #000;
+    }
+    textarea { min-height: 96px; resize: vertical; }
+    button {
+      font: inherit; font-weight: 600; font-size: 15px; width: 100%; padding: 13px 16px;
+      border: 1px solid #000; background: #000; color: #fff; border-radius: 8px; cursor: pointer; margin: 14px 0 6px;
+    }
+    button.plain { background: #fff; color: #000; }
+    button[disabled] { opacity: 0.4; cursor: default; }
+    .lang { text-align: right; margin-bottom: 8px; }
+    .lang button { width: auto; display: inline-block; padding: 4px 10px; margin: 0 0 0 6px; font-size: 13px; }
+    .msg { border: 1px solid #000; border-radius: 8px; padding: 10px 12px; margin: 12px 0; font-size: 14px; color: #000; }
+    [hidden] { display: none !important; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #000; color: #fff; }
+      p { color: #ccc; }
+      .small { color: #999; }
+      input, textarea { background: #000; color: #fff; border-color: #fff; }
+      button { background: #fff; color: #000; border-color: #fff; }
+      button.plain { background: #000; color: #fff; }
+      .msg { border-color: #fff; color: #fff; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="lang">
+      <button type="button" class="plain" id="lang-bn">বাংলা</button>
+      <button type="button" class="plain" id="lang-en">English</button>
+    </div>
+    <h1 id="title"></h1>
+    <p id="intro"></p>
+    <p class="small" id="privacy"></p>
+
+    <section id="step1">
+      <label for="phone" id="phone-label"></label>
+      <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX" maxlength="20">
+      <button type="button" id="send"></button>
+    </section>
+
+    <section id="step2" hidden>
+      <label for="code" id="code-label"></label>
+      <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
+      <label for="message" id="message-label"></label>
+      <textarea id="message" maxlength="1000"></textarea>
+      <label for="contact" id="contact-label"></label>
+      <input id="contact" type="text" maxlength="200">
+      <button type="button" id="submit"></button>
+    </section>
+
+    <div class="msg" id="status" role="status" hidden></div>
+    <p class="small" id="note"></p>
+  </main>
+  <script src="appeal-config.js"></script>
+  <script>
+    // Customer appeal page. Two calls to the Build AI server, no sign-in: ask for an SMS code for your own
+    // number, then send the code with your message. The number is never stored by Build AI, only a hash.
+    var TEXT = {
+      en: {
+        title: "Report a wrong parcel record",
+        intro: "Online shops that use Build AI share one thing about a phone number: how many parcels were delivered, cancelled or returned. If you think the record for your number is wrong, tell us here.",
+        privacy: "No name, address or shop is stored with the record. We keep only a scrambled version of your number, and a person reads every report.",
+        phoneLabel: "Your mobile number",
+        send: "Send me a code",
+        sent: "If we hold a record for this number, we have sent a 6 digit code by SMS. Enter it below. It works for 10 minutes.",
+        codeLabel: "Code from the SMS",
+        messageLabel: "What is wrong?",
+        contactLabel: "How can we reach you? (optional)",
+        submit: "Send report",
+        done: "Thank you. Your report was received. A person will check it.",
+        note: "If you do not get a code, there may be no record for your number, or you asked too many times today.",
+        sending: "Please wait.",
+        errors: {
+          invalid_phone: "Enter a valid Bangladesh mobile number, like 01712345678.",
+          not_available: "Reporting by SMS is not available right now. Please contact the shop you ordered from.",
+          busy: "Too many requests today. Please try again tomorrow.",
+          bad_code: "That code is wrong or has expired. Ask for a new code.",
+          limit: "You have already sent reports today. Please try again tomorrow.",
+          message: "Write what is wrong, in a few words.",
+          error: "That did not work. Try again in a moment.",
+          network: "The server could not be reached. Check your connection and try again."
+        }
+      },
+      bn: {
+        title: "ভুল পার্সেল রেকর্ড জানান",
+        intro: "Build AI ব্যবহার করা অনলাইন দোকানগুলো একটি ফোন নম্বর সম্পর্কে শুধু একটি তথ্য ভাগ করে: কয়টি পার্সেল ডেলিভারি, বাতিল বা ফেরত হয়েছে। আপনার নম্বরের রেকর্ড ভুল মনে হলে এখানে জানান।",
+        privacy: "রেকর্ডের সাথে কোনো নাম, ঠিকানা বা দোকানের তথ্য রাখা হয় না। আপনার নম্বরের শুধু একটি এলোমেলো রূপ রাখা হয়, আর প্রতিটি রিপোর্ট একজন মানুষ পড়েন।",
+        phoneLabel: "আপনার মোবাইল নম্বর",
+        send: "আমাকে কোড পাঠান",
+        sent: "এই নম্বরে রেকর্ড থাকলে আমরা SMS-এ ৬ সংখ্যার একটি কোড পাঠিয়েছি। নিচে লিখুন। কোডটি ১০ মিনিট চলবে।",
+        codeLabel: "SMS-এর কোড",
+        messageLabel: "কী ভুল আছে?",
+        contactLabel: "কীভাবে যোগাযোগ করব? (ঐচ্ছিক)",
+        submit: "রিপোর্ট পাঠান",
+        done: "ধন্যবাদ। আপনার রিপোর্ট পাওয়া গেছে। একজন মানুষ এটি দেখবেন।",
+        note: "কোড না পেলে হয়তো আপনার নম্বরে কোনো রেকর্ড নেই, অথবা আজ অনেকবার চেয়েছেন।",
+        sending: "একটু অপেক্ষা করুন।",
+        errors: {
+          invalid_phone: "সঠিক বাংলাদেশি মোবাইল নম্বর দিন, যেমন 01712345678।",
+          not_available: "এখন SMS-এ রিপোর্ট নেওয়া যাচ্ছে না। যে দোকান থেকে অর্ডার করেছিলেন তাদের সাথে যোগাযোগ করুন।",
+          busy: "আজ অনেক অনুরোধ এসেছে। কাল আবার চেষ্টা করুন।",
+          bad_code: "কোডটি ভুল অথবা মেয়াদ শেষ। নতুন কোড চান।",
+          limit: "আজ আপনি ইতিমধ্যে রিপোর্ট পাঠিয়েছেন। কাল আবার চেষ্টা করুন।",
+          message: "কী ভুল আছে তা কয়েকটি কথায় লিখুন।",
+          error: "কাজটি হয়নি। একটু পরে আবার চেষ্টা করুন।",
+          network: "সার্ভারে পৌঁছানো যায়নি। সংযোগ দেখে আবার চেষ্টা করুন।"
+        }
+      }
+    };
+
+    var lang = (navigator.language || "").toLowerCase().indexOf("bn") === 0 ? "bn" : "en";
+    var api = window.BUILD_AI_APPEAL_API || "";
+    var el = function (id) { return document.getElementById(id); };
+    var busy = false;
+
+    // The address must be a Supabase function address, so a copied page cannot send numbers elsewhere.
+    function validApi(value) {
+      try {
+        var u = new URL(value);
+        return u.protocol === "https:" && /\.supabase\.(co|in)$/.test(u.hostname) && u.pathname.indexOf("/functions/v1/fraud-appeal") === 0;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function status(text) {
+      el("status").textContent = text || "";
+      el("status").hidden = !text;
+    }
+
+    function apply() {
+      var t = TEXT[lang];
+      document.documentElement.lang = lang;
+      el("title").textContent = t.title;
+      el("intro").textContent = t.intro;
+      el("privacy").textContent = t.privacy;
+      el("phone-label").textContent = t.phoneLabel;
+      el("send").textContent = t.send;
+      el("code-label").textContent = t.codeLabel;
+      el("message-label").textContent = t.messageLabel;
+      el("contact-label").textContent = t.contactLabel;
+      el("submit").textContent = t.submit;
+      el("note").textContent = t.note;
+    }
+
+    function call(payload, done) {
+      if (busy) return;
+      busy = true;
+      var t = TEXT[lang];
+      status(t.sending);
+      fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          busy = false;
+          if (d && d.ok) { done(); return; }
+          status(t.errors[d && d.code] || t.errors.error);
+        })
+        .catch(function () { busy = false; status(t.errors.network); });
+    }
+
+    el("lang-bn").onclick = function () { lang = "bn"; apply(); };
+    el("lang-en").onclick = function () { lang = "en"; apply(); };
+
+    el("send").onclick = function () {
+      call({ action: "send_code", phone: el("phone").value }, function () {
+        status(TEXT[lang].sent);
+        el("step2").hidden = false;
+        el("code").focus();
+      });
+    };
+
+    el("submit").onclick = function () {
+      call({ action: "submit", phone: el("phone").value, code: el("code").value, message: el("message").value, contact: el("contact").value }, function () {
+        el("step1").hidden = true;
+        el("step2").hidden = true;
+        el("note").textContent = "";
+        status(TEXT[lang].done);
+      });
+    };
+
+    apply();
+    if (!validApi(api)) {
+      el("step1").hidden = true;
+      status(TEXT[lang].errors.not_available);
+    }
+  </script>
+</body>
+</html>

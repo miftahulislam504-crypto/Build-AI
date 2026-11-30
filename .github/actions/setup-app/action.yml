@@ -1,0 +1,27 @@
+name: Set up Build AI
+description: Installs Java and Flutter, fetches fonts, creates platform folders and runs pub get.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: "17"
+
+    - uses: subosito/flutter-action@v2
+      with:
+        channel: stable
+        cache: true
+
+    - name: Fetch fonts
+      shell: bash
+      run: bash tools/fetch_fonts.sh
+
+    - name: Create platform folders
+      shell: bash
+      run: python3 tools/bootstrap_platforms.py
+
+    - name: Install dependencies
+      shell: bash
+      run: flutter pub get

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Connect WhatsApp - Build AI</title>
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body {
+      display: flex; align-items: center; justify-content: center;
+      font-family: Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #fff; color: #000; padding: 24px; box-sizing: border-box;
+    }
+    main { max-width: 380px; width: 100%; }
+    h1 { font-size: 20px; font-weight: 600; margin: 0 0 12px; }
+    p { font-size: 15px; line-height: 1.5; margin: 0 0 12px; color: #333; }
+    .small { font-size: 13px; color: #666; }
+    button {
+      font: inherit; font-weight: 600; font-size: 15px; width: 100%; padding: 13px 16px;
+      border: 1px solid #000; background: #000; color: #fff; border-radius: 8px; cursor: pointer; margin: 8px 0 16px;
+    }
+    button[disabled] { opacity: 0.4; cursor: default; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #000; color: #fff; }
+      p { color: #ccc; }
+      .small { color: #999; }
+      button { background: #fff; color: #000; border-color: #fff; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 id="title">Connect WhatsApp</h1>
+    <p id="text">Checking the link.</p>
+    <button id="go" type="button" hidden>Continue with WhatsApp</button>
+    <p class="small" id="note"></p>
+  </main>
+  <script>
+    // The page of the WhatsApp signup (Meta Embedded Signup). It never sees a token: the code Meta returns is
+    // sent to the Build AI server, which exchanges it. The secret "n" in the address is the permission.
+    var params = new URLSearchParams(location.search);
+    var nonce = params.get("n") || "";
+    var api = params.get("f") || "";
+    var titleEl = document.getElementById("title");
+    var textEl = document.getElementById("text");
+    var noteEl = document.getElementById("note");
+    var goEl = document.getElementById("go");
+
+    function show(title, text, note) {
+      titleEl.textContent = title;
+      textEl.textContent = text;
+      noteEl.textContent = note || "";
+    }
+
+    // The server address must be a Supabase function address, so a made-up link cannot send the code elsewhere.
+    function validApi(value) {
+      try {
+        var u = new URL(value);
+        return u.protocol === "https:" && /\.supabase\.(co|in)$/.test(u.hostname) && u.pathname.indexOf("/functions/v1/whatsapp-connect") === 0;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    var code = null;
+    var ids = null;
+    var finished = false;
+    var event = "";
+    var config = null;
+
+    function send(payload) {
+      if (finished) return;
+      finished = true;
+      goEl.hidden = true;
+      show("Finishing", "Connecting your WhatsApp number to Build AI.");
+      payload.n = nonce;
+      fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d && d.ok) {
+            show("WhatsApp is connected", "Go back to the Build AI app. It shows your number now.", "You can close this tab.");
+          } else {
+            show("WhatsApp was not connected", (d && d.error) || "Go back to the Build AI app and try again.", "You can close this tab.");
+          }
+        })
+        .catch(function () {
+          show("WhatsApp was not connected", "The server could not be reached. Go back to the Build AI app and try again.", "You can close this tab.");
+        });
+    }
+
+    function maybeSend() {
+      if (finished || !code || !ids) return;
+      send({ event: event || "FINISH", code: code, waba_id: ids.waba_id, phone_number_id: ids.phone_number_id });
+    }
+
+    window.addEventListener("message", function (e) {
+      if (!e.origin || !/facebook\.com$/.test(new URL(e.origin).hostname)) return;
+      var data;
+      try { data = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch (err) { return; }
+      if (!data || data.type !== "WA_EMBEDDED_SIGNUP") return;
+      if (data.event === "CANCEL") { send({ event: "CANCEL" }); return; }
+      if (data.event === "ERROR") { send({ event: "ERROR", error_message: String((data.data && data.data.error_message) || "").slice(0, 200) }); return; }
+      if (data.data && data.data.phone_number_id && data.data.waba_id) {
+        event = String(data.event || "FINISH");
+        ids = { waba_id: String(data.data.waba_id), phone_number_id: String(data.data.phone_number_id) };
+        maybeSend();
+        // The code should follow within seconds. If it never comes, tell the server it failed.
+        setTimeout(function () { if (!finished && !code) send({ event: "ERROR" }); }, 20000);
+      }
+    });
+
+    function launch() {
+      goEl.disabled = true;
+      var extras = { setup: {} };
+      if (config.coexistence) extras.featureType = "whatsapp_business_app_onboarding";
+      FB.login(function (response) {
+        goEl.disabled = false;
+        if (response && response.authResponse && response.authResponse.code) {
+          code = response.authResponse.code;
+          maybeSend();
+        } else {
+          // The popup was closed without finishing. Wait a moment for a CANCEL message, then give up.
+          setTimeout(function () { if (!finished && !code) send({ event: "CANCEL" }); }, 1500);
+        }
+      }, { config_id: config.config_id, response_type: "code", override_default_response_type: true, extras: extras });
+    }
+
+    function loadSdk() {
+      window.fbAsyncInit = function () {
+        FB.init({ appId: config.app_id, autoLogAppEvents: false, xfbml: false, version: config.graph_version });
+        goEl.hidden = false;
+        show("Connect WhatsApp", "Sign in with Facebook, choose your WhatsApp Business account and number, and allow Build AI to answer your customers.", "Build AI sees only the messages of the number you choose. You can pause or disconnect at any time in the app.");
+      };
+      var s = document.createElement("script");
+      s.async = true;
+      s.src = "https://connect.facebook.net/en_US/sdk.js";
+      s.onerror = function () { show("Could not load Facebook", "Check your connection and open the link again from the Build AI app."); };
+      document.body.appendChild(s);
+    }
+
+    goEl.addEventListener("click", launch);
+
+    if (!/^[0-9a-f]{64}$/.test(nonce) || !validApi(api)) {
+      show("This link is not valid", "Go back to the Build AI app and start the WhatsApp connection again.");
+    } else {
+      fetch(api + "?n=" + encodeURIComponent(nonce))
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!d || !d.ok) { show("This link cannot be used", (d && d.error) || "Go back to the Build AI app and start again."); return; }
+          config = d;
+          loadSdk();
+        })
+        .catch(function () { show("Could not reach the server", "Check your connection and open the link again from the Build AI app."); });
+    }
+  </script>
+</body>
+</html>

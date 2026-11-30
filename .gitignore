@@ -1,0 +1,32 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+.metadata
+build/
+*.iml
+.idea/
+.vscode/
+
+# Platform folders are generated in CI by tools/bootstrap_platforms.py
+android/
+web/
+ios/
+linux/
+macos/
+windows/
+
+# Downloaded at build time by tools/fetch_fonts.sh
+assets/fonts/NotoSansBengali-*.ttf
+
+# Local secrets
+.env
+*.keystore
+*.jks
+key.properties
+service-account*.json
+
+# Firebase
+.firebase/
+firebase-debug.log

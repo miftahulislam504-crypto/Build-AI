@@ -1,0 +1,66 @@
+name: AI eval
+
+# Runs the 160+ conversation eval against the real Gemini model and uploads the report.
+# Use it to pick the model (compare several), to price the plans (tokens per reply) and as a
+# gate before launch: cost-price leaks must be 0 and wrong price or stock must be 0.
+#
+# Needs the repository secret GEMINI_API_KEY.
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: "Gemini model ids to compare, comma separated (empty: gemini-3.5-flash)"
+        required: false
+        default: "gemini-3.5-flash"
+      thinking_level:
+        description: "Thinking effort for Gemini 3 models: minimal, low, medium, high (empty: model default)"
+        required: false
+        default: ""
+      filter:
+        description: "Only cases whose id or category contains this text (empty: all)"
+        required: false
+        default: ""
+      price_in_per_m:
+        description: "USD per million input tokens, for the cost estimate (optional)"
+        required: false
+        default: ""
+      price_out_per_m:
+        description: "USD per million output tokens (optional)"
+        required: false
+        default: ""
+      usd_bdt:
+        description: "Taka per USD (optional)"
+        required: false
+        default: ""
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODELS: ${{ inputs.models }}
+      GEMINI_THINKING_LEVEL: ${{ inputs.thinking_level }}
+      EVAL_FILTER: ${{ inputs.filter }}
+      EVAL_PRICE_IN_PER_M: ${{ inputs.price_in_per_m }}
+      EVAL_PRICE_OUT_PER_M: ${{ inputs.price_out_per_m }}
+      EVAL_USD_BDT: ${{ inputs.usd_bdt }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run the eval
+        run: node --experimental-strip-types tools/ai_eval.ts
+
+      - name: Show the summary
+        if: always()
+        run: |
+          if [ -f eval-report/report.md ]; then cat eval-report/report.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-report
+          path: eval-report

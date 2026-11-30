@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Billing - Build AI</title>
+  <style>
+    :root {
+      --bg: #fff; --fg: #000; --muted: #666; --line: #d9d9d9; --zebra: #f6f6f6;
+      --head-bg: #000; --head-fg: #fff; --head-muted: #bdbdbd;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #000; --fg: #fff; --muted: #a0a0a0; --line: #3a3a3a; --zebra: #111;
+        --head-bg: #1c1c1c; --head-fg: #fff; --head-muted: #a0a0a0;
+      }
+    }
+    html, body { margin: 0; }
+    body {
+      font-family: Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans Bengali", sans-serif;
+      background: var(--bg); color: var(--fg); padding: 24px 16px 64px; box-sizing: border-box;
+    }
+    main { max-width: 760px; margin: 0 auto; }
+    h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+    h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; margin: 32px 0 14px; }
+    h3 { font-size: 15px; font-weight: 600; margin: 0 0 8px; }
+    p { font-size: 15px; line-height: 1.55; margin: 0 0 10px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+    label { display: block; font-size: 14px; font-weight: 600; margin: 14px 0 6px; }
+    input {
+      font: inherit; font-size: 16px; width: 100%; box-sizing: border-box; padding: 11px 12px;
+      border: 1px solid var(--fg); border-radius: 8px; background: var(--bg); color: var(--fg);
+    }
+    button {
+      font: inherit; font-weight: 600; font-size: 15px; padding: 12px 16px; border: 1px solid var(--fg);
+      background: var(--fg); color: var(--bg); border-radius: 8px; cursor: pointer;
+    }
+    button.plain { background: var(--bg); color: var(--fg); }
+    button.block { width: 100%; margin-top: 14px; }
+    button.small { padding: 6px 12px; font-size: 13px; }
+    button[disabled] { opacity: 0.4; cursor: default; }
+    .card { border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin: 0 0 16px; }
+    .msg { border: 1px solid var(--fg); border-radius: 8px; padding: 10px 12px; margin: 12px 0; font-size: 14px; }
+    .badge { display: inline-block; font-size: 12px; font-weight: 600; border: 1px solid var(--fg); border-radius: 999px; padding: 2px 9px; }
+    .badge.filled { background: var(--fg); color: var(--bg); }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+    .row:first-of-type { border-top: 0; }
+    .grow { flex: 1; min-width: 0; }
+    .number { font-size: 22px; font-weight: 700; letter-spacing: 0.02em; word-break: break-all; }
+    ol { padding-left: 20px; margin: 8px 0 0; }
+    li { font-size: 15px; line-height: 1.55; margin: 0 0 6px; }
+
+    /* Plans side by side: a black header, one column per plan, the feature names stay while it scrolls. */
+    .table-wrap { border: 1px solid var(--line); border-radius: 20px; overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 15px; }
+    th, td { padding: 16px 14px; text-align: center; white-space: nowrap; }
+    thead th { background: var(--head-bg); color: var(--head-fg); font-weight: 600; font-size: 16px; padding: 24px 14px; vertical-align: top; }
+    thead th .price { display: block; font-weight: 400; font-size: 13px; color: var(--head-muted); margin-top: 6px; }
+    thead th .current { display: block; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 8px; color: var(--head-muted); }
+    th.feature, td.feature { text-align: left; position: sticky; left: 0; background: var(--bg); font-weight: 500; }
+    thead th.feature { background: var(--head-bg); letter-spacing: 0.18em; text-transform: uppercase; font-size: 12px; padding-top: 34px; }
+    tbody tr:nth-child(even) td { background: var(--zebra); }
+    tbody tr:nth-child(even) td.feature { background: var(--zebra); }
+    tbody tr + tr td { border-top: 1px solid var(--line); }
+    td svg { width: 20px; height: 20px; vertical-align: middle; }
+    tfoot td { border-top: 1px solid var(--line); }
+    a { color: inherit; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="top">
+      <div>
+        <h1>Billing</h1>
+        <div class="muted" id="who"></div>
+      </div>
+      <button type="button" class="plain small" id="signout" hidden>Sign out</button>
+    </div>
+
+    <div class="msg" id="notice" role="status" hidden></div>
+
+    <section id="login" hidden>
+      <p>Sign in with the account you use in the Build AI app.</p>
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="email" maxlength="200">
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" maxlength="200">
+      <button type="button" class="block" id="signin">Sign in</button>
+      <button type="button" class="block plain" id="google">Continue with Google</button>
+    </section>
+
+    <section id="app" hidden>
+      <div class="card" id="status"></div>
+
+      <h2>All plans, side by side.</h2>
+      <div class="table-wrap"><table id="plans"></table></div>
+      <p class="muted" id="plans-note"></p>
+
+      <h2>Extra messages</h2>
+      <div class="card" id="packs"></div>
+
+      <section id="pay" class="card" hidden>
+        <h3 id="pay-title"></h3>
+        <ol>
+          <li id="step-send"></li>
+          <li>Copy the TrxID from the bKash message you get.</li>
+          <li>Type it below with the bKash number you sent from.</li>
+        </ol>
+        <div class="number" id="pay-number" style="margin-top:12px"></div>
+        <button type="button" class="plain small" id="copy" style="margin-top:8px">Copy number</button>
+        <p class="muted" id="pay-instructions" style="margin-top:12px"></p>
+        <label for="trx">TrxID</label>
+        <input id="trx" type="text" autocapitalize="characters" autocomplete="off" maxlength="16" placeholder="9G4HAB12CD">
+        <label for="sender">The bKash number you sent from</label>
+        <input id="sender" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="01XXXXXXXXX">
+        <button type="button" class="block" id="submit">Submit payment</button>
+        <button type="button" class="block plain" id="cancel">Cancel</button>
+      </section>
+
+      <h2>Payments</h2>
+      <div class="card" id="history"></div>
+      <p class="muted">Every payment is checked against bKash before it is applied. Keep your bKash message until it is approved.</p>
+      <p class="muted"><a href="terms.html">Terms of Service</a> - <a href="privacy.html">Privacy Policy</a></p>
+    </section>
+  </main>
+
+  <script src="billing-config.js"></script>
+  <script>
+    // Build AI billing page. English only. It signs in with the same account as the app, then talks to the
+    // "billing" function: overview (plans, packs, your payments) and submit (a bKash TrxID). The price is never
+    // sent from here; the server reads it. The app has no buy button on purpose: buying happens on this page.
+    var cfg = window.BUILD_AI_BILLING || {};
+    var KEY = "buildai_billing_session";
+    var overview = null;
+    var choice = null;
+    var busy = false;
+    var $ = function (id) { return document.getElementById(id); };
+
+    // The address must be a Supabase address, so a copied page cannot send sign-ins elsewhere.
+    function validUrl(value) {
+      try {
+        var u = new URL(value);
+        return u.protocol === "https:" && /\.supabase\.(co|in)$/.test(u.hostname);
+      } catch (e) { return false; }
+    }
+
+    function say(text) {
+      var n = $("notice");
+      n.textContent = text || "";
+      n.hidden = !text;
+    }
+    function taka(n) { return "\u09F3" + Number(n).toLocaleString("en-US"); }
+    function date(iso) {
+      return new Date(iso).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "short", year: "numeric" });
+    }
+    function el(tag, text, cls) {
+      var e = document.createElement(tag);
+      if (text !== undefined && text !== null) e.textContent = text;
+      if (cls) e.className = cls;
+      return e;
+    }
+    function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+
+    // ---- session -------------------------------------------------------------------------------------
+    function load() { try { return JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch (e) { return null; } }
+    function save(s) { try { if (s) sessionStorage.setItem(KEY, JSON.stringify(s)); else sessionStorage.removeItem(KEY); } catch (e) { /* private mode */ } }
+
+    function auth(path, body) {
+      return fetch(cfg.url + "/auth/v1/" + path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: cfg.anonKey },
+        body: JSON.stringify(body)
+      }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, json: j }; }); });
+    }
+    function toSession(j) {
+      return { access: j.access_token, refresh: j.refresh_token, email: (j.user && j.user.email) || "" };
+    }
+    function fromHash() {
+      var h = location.hash.replace(/^#/, "");
+      if (h.indexOf("access_token=") === -1) return null;
+      var p = new URLSearchParams(h);
+      history.replaceState(null, "", location.pathname);
+      if (!p.get("access_token")) return null;
+      return { access: p.get("access_token"), refresh: p.get("refresh_token") || "", email: "" };
+    }
+
+    function call(payload, retried) {
+      var s = load();
+      if (!s) { show("login"); return Promise.reject(new Error("signed_out")); }
+      return fetch(cfg.url + "/functions/v1/billing", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: cfg.anonKey, Authorization: "Bearer " + s.access },
+        body: JSON.stringify(payload)
+      }).then(function (r) {
+        if (r.status === 401 && !retried && s.refresh) {
+          return auth("token?grant_type=refresh_token", { refresh_token: s.refresh }).then(function (res) {
+            if (!res.ok) { save(null); show("login"); throw new Error("signed_out"); }
+            save(toSession(res.json));
+            return call(payload, true);
+          });
+        }
+        if (r.status === 401) { save(null); show("login"); throw new Error("signed_out"); }
+        return r.json();
+      });
+    }
+
+    function show(which) {
+      $("login").hidden = which !== "login";
+      $("app").hidden = which !== "app";
+      $("signout").hidden = which !== "app";
+      if (which === "login") $("who").textContent = "";
+    }
+
+    // ---- screens -------------------------------------------------------------------------------------
+    var CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="Included"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+    function renderStatus() {
+      var box = $("status");
+      clear(box);
+      var s = overview.shop;
+      $("who").textContent = s.name;
+      if (!s.plan) {
+        box.appendChild(el("h3", "No plan yet"));
+        box.appendChild(el("p", "Choose a plan below. The AI agent answers customers once a plan is active.", "muted"));
+      } else {
+        box.appendChild(el("h3", s.plan.name + " plan"));
+        if (s.expiresAt) {
+          var line = "Valid until " + date(s.expiresAt) + ".";
+          if (s.state === "grace" && s.stopsAt) line = "Ended on " + date(s.expiresAt) + ". The AI agent stops on " + date(s.stopsAt) + " unless you renew.";
+          else if (s.state === "ending_soon") line += " Renew soon, so the AI agent does not stop.";
+          box.appendChild(el("p", line));
+        } else {
+          box.appendChild(el("p", "No end date."));
+        }
+      }
+      box.appendChild(el("p", "Extra messages left: " + Number(s.extraMessages).toLocaleString("en-US"), "muted"));
+    }
+
+    function addRow(tbody, label, cells) {
+      var tr = el("tr");
+      tr.appendChild(el("td", label, "feature"));
+      cells.forEach(function (c) {
+        var td = el("td");
+        if (c === true) td.innerHTML = CHECK; else td.textContent = c;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    }
+
+    function renderPlans() {
+      var table = $("plans");
+      clear(table);
+      var plans = overview.plans;
+      var current = overview.shop.plan ? overview.shop.plan.id : null;
+
+      var thead = el("thead");
+      var hr = el("tr");
+      hr.appendChild(el("th", "Feature", "feature"));
+      plans.forEach(function (p) {
+        var th = el("th", p.name);
+        th.appendChild(el("span", taka(p.priceBdt) + "/mo", "price"));
+        if (p.id === current) th.appendChild(el("span", "Current", "current"));
+        hr.appendChild(th);
+      });
+      thead.appendChild(hr);
+      table.appendChild(thead);
+
+      var tbody = el("tbody");
+      var n = function (v) { return Number(v).toLocaleString("en-US"); };
+      addRow(tbody, "AI replies / day", plans.map(function (p) { return n(p.aiRepliesPerDay); }));
+      addRow(tbody, "Channels", plans.map(function (p) { return n(p.channels); }));
+      addRow(tbody, "Content credits / month", plans.map(function (p) { return n(p.contentCreditsPerMonth); }));
+      addRow(tbody, "Ad plans / month", plans.map(function (p) { return n(p.adPlansPerMonth); }));
+      ["Unlimited invoices", "Unlimited courier labels", "Unlimited manual orders", "Courier integration",
+       "Fraud check", "Customers and analytics"].forEach(function (f) {
+        addRow(tbody, f, plans.map(function () { return true; }));
+      });
+      table.appendChild(tbody);
+
+      var tfoot = el("tfoot");
+      var fr = el("tr");
+      fr.appendChild(el("td", "", "feature"));
+      plans.forEach(function (p) {
+        var td = el("td");
+        var b = el("button", p.id === current ? "Renew" : "Choose", p.id === current ? "plain small" : "small");
+        b.disabled = !overview.enabled;
+        b.addEventListener("click", function () { pick({ kind: "plan", id: p.id, name: p.name + " plan", amount: p.priceBdt }); });
+        td.appendChild(b);
+        fr.appendChild(td);
+      });
+      tfoot.appendChild(fr);
+      table.appendChild(tfoot);
+
+      var note = overview.enabled
+        ? "A plan runs for " + overview.periodDays + " days. Paying for the plan you have adds " + overview.periodDays + " days to its end date. Another plan starts now."
+        : "Payments are not open yet.";
+      $("plans-note").textContent = note;
+    }
+
+    function renderPacks() {
+      var box = $("packs");
+      clear(box);
+      if (!overview.packs.length) { box.appendChild(el("p", "No packs are available.", "muted")); return; }
+      if (!overview.shop.plan) box.appendChild(el("p", "Extra messages top up a plan. Choose a plan first.", "muted"));
+      overview.packs.forEach(function (p) {
+        var row = el("div", null, "row");
+        var left = el("div", null, "grow");
+        left.appendChild(el("div", p.name));
+        left.appendChild(el("div", taka(p.priceBdt), "muted"));
+        row.appendChild(left);
+        var b = el("button", "Buy", "small");
+        b.disabled = !overview.enabled || !overview.shop.plan;
+        b.addEventListener("click", function () { pick({ kind: "message_pack", id: p.id, name: p.name, amount: p.priceBdt }); });
+        row.appendChild(b);
+        box.appendChild(row);
+      });
+    }
+
+    function renderHistory() {
+      var box = $("history");
+      clear(box);
+      if (!overview.payments.length) { box.appendChild(el("p", "No payments yet.", "muted")); return; }
+      overview.payments.forEach(function (p) {
+        var row = el("div", null, "row");
+        var left = el("div", null, "grow");
+        left.appendChild(el("div", p.productName + " - " + taka(p.amountBdt)));
+        left.appendChild(el("div", "TrxID " + p.trxId + " - " + date(p.createdAt), "muted"));
+        if (p.note && p.status !== "approved") left.appendChild(el("div", p.note, "muted"));
+        row.appendChild(left);
+        var label = p.status === "approved" ? "Approved" : p.status === "rejected" ? "Rejected" : "Waiting";
+        row.appendChild(el("span", label, p.status === "approved" ? "badge filled" : "badge"));
+        box.appendChild(row);
+      });
+    }
+
+    function render() {
+      show("app");
+      renderStatus();
+      renderPlans();
+      renderPacks();
+      renderHistory();
+    }
+
+    function pick(c) {
+      choice = c;
+      var b = overview.bkash;
+      $("pay").hidden = false;
+      $("pay-title").textContent = "Pay " + taka(c.amount) + " for " + c.name;
+      $("step-send").textContent = "Open bKash and choose " + (b && b.kind === "payment" ? "Payment" : "Send Money") + ". Send exactly " + taka(c.amount) + " to this number:";
+      $("pay-number").textContent = b ? b.number : "";
+      $("pay-instructions").textContent = b ? b.instructions : "";
+      $("trx").value = "";
+      say("");
+      $("pay").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function refresh() {
+      return call({ action: "overview" }).then(function (r) {
+        if (!r || r.ok !== true) { say((r && (r.message || r.error)) || "That did not work. Try again."); return; }
+        overview = r;
+        render();
+      }).catch(function (e) { if (e.message !== "signed_out") say("The server could not be reached. Check your connection and try again."); });
+    }
+
+    // ---- actions -------------------------------------------------------------------------------------
+    function withBusy(button, work) {
+      if (busy) return;
+      busy = true; button.disabled = true;
+      work().then(function () { busy = false; button.disabled = false; }, function () { busy = false; button.disabled = false; });
+    }
+
+    $("signin").addEventListener("click", function () {
+      var b = $("signin");
+      withBusy(b, function () {
+        say("");
+        return auth("token?grant_type=password", { email: $("email").value.trim(), password: $("password").value }).then(function (res) {
+          if (!res.ok) { say("The email or password is wrong."); return; }
+          save(toSession(res.json));
+          $("password").value = "";
+          return refresh();
+        }).catch(function () { say("The server could not be reached. Check your connection and try again."); });
+      });
+    });
+
+    $("google").addEventListener("click", function () {
+      location.href = cfg.url + "/auth/v1/authorize?provider=google&redirect_to=" + encodeURIComponent(location.origin + location.pathname);
+    });
+
+    $("signout").addEventListener("click", function () { save(null); overview = null; say(""); show("login"); });
+
+    $("copy").addEventListener("click", function () {
+      var text = $("pay-number").textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { say("Number copied."); }, function () {});
+    });
+
+    $("cancel").addEventListener("click", function () { choice = null; $("pay").hidden = true; });
+
+    $("submit").addEventListener("click", function () {
+      if (!choice) return;
+      var b = $("submit");
+      withBusy(b, function () {
+        say("");
+        return call({ action: "submit", kind: choice.kind, productId: choice.id, trxId: $("trx").value, senderPhone: $("sender").value }).then(function (r) {
+          if (!r) { say("That did not work. Try again."); return; }
+          say(r.message || (r.ok ? "Payment received." : "That did not work. Try again."));
+          if (r.ok) { choice = null; $("pay").hidden = true; $("sender").value = ""; return refresh(); }
+        }).catch(function (e) { if (e.message !== "signed_out") say("The server could not be reached. Check your connection and try again."); });
+      });
+    });
+
+    // ---- start ---------------------------------------------------------------------------------------
+    if (!cfg.url || !cfg.anonKey || !validUrl(cfg.url)) {
+      say("Billing is not set up on this site yet.");
+    } else {
+      cfg.url = cfg.url.replace(/\/+$/, "");
+      var fresh = fromHash();
+      if (fresh) save(fresh);
+      if (load()) refresh(); else show("login");
+    }
+  </script>
+</body>
+</html>

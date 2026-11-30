@@ -1,0 +1,85 @@
+name: Release Android
+
+# Builds the Play Store release: a signed app bundle (.aab) for the Play Console and a signed APK for sharing
+# by link. Run it by hand (Actions, Release Android, Run workflow). It signs with the UPLOAD key; create the key
+# once with tools/gen_upload_keystore.sh and add the four ANDROID_UPLOAD_* secrets (docs/RELEASE.md).
+# The normal Build workflow keeps making the quick APK for testing.
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Version shown to people, for example 1.0.0"
+        required: true
+        default: "1.0.0"
+
+env:
+  SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+  SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checks
+        run: |
+          python3 tools/check_no_emoji.py
+          python3 tools/check_billing.py
+
+      - name: The signing secrets are set
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          for v in KEYSTORE_B64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then
+              echo "::error::An ANDROID_UPLOAD_* secret is missing ($v). Run tools/gen_upload_keystore.sh and add the four ANDROID_UPLOAD_* secrets (docs/RELEASE.md)."
+              exit 1
+            fi
+          done
+
+      - uses: ./.github/actions/setup-app
+
+      - name: Analyze and test
+        run: |
+          flutter analyze --no-fatal-infos
+          flutter test
+
+      - name: Install the upload key and sign the release build with it
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+          {
+            echo "storeFile=$RUNNER_TEMP/upload.keystore"
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/key.properties
+          python3 tools/android_release_signing.py
+
+      - name: Build the app bundle and the APK
+        run: |
+          mapfile -t DEFINES < <(bash tools/dart_defines.sh)
+          flutter build appbundle --release --build-name="${{ inputs.version_name }}" --build-number="${{ github.run_number }}" "${DEFINES[@]}"
+          flutter build apk --release --build-name="${{ inputs.version_name }}" --build-number="${{ github.run_number }}" "${DEFINES[@]}"
+          mkdir -p dist
+          cp build/app/outputs/bundle/release/app-release.aab "dist/build-ai-${{ inputs.version_name }}-${{ github.run_number }}.aab"
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/build-ai-${{ inputs.version_name }}-${{ github.run_number }}.apk"
+
+      - name: Remove the key from the runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.keystore" android/key.properties
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-ai-release
+          path: dist/*
+          retention-days: 90

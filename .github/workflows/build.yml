@@ -1,0 +1,120 @@
+name: Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_web:
+        description: Deploy the web build to Vercel (production)
+        type: boolean
+        default: false
+  push:
+    tags: ["v*"]
+
+env:
+  SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+  SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write # lets a tag build attach the APK to a GitHub release
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: No emoji in source
+        run: python3 tools/check_no_emoji.py
+
+      - uses: ./.github/actions/setup-app
+
+      - name: Install signing keystore (optional)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            mkdir -p "$HOME/.android"
+            echo "$KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
+            echo "Using the stable keystore from secrets."
+          else
+            echo "::warning::ANDROID_DEBUG_KEYSTORE_BASE64 is not set. Every build gets a new signing key, so a new APK cannot be installed over the old one (uninstall first)."
+          fi
+
+      - name: Build APK
+        run: |
+          mapfile -t DEFINES < <(bash tools/dart_defines.sh)
+          flutter build apk --release --build-number="${{ github.run_number }}" "${DEFINES[@]}"
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/build-ai-${{ github.run_number }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-ai-apk
+          path: dist/*.apk
+          retention-days: 30
+
+      - name: Attach APK to the GitHub release
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.apk
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: No emoji in source
+        run: python3 tools/check_no_emoji.py
+
+      - uses: ./.github/actions/setup-app
+
+      - name: Build web
+        run: |
+          mapfile -t DEFINES < <(bash tools/dart_defines.sh)
+          flutter build web --release "${DEFINES[@]}"
+
+      # The customer appeal page (appeal.html) needs the address of the fraud-appeal function.
+      - name: Write the appeal page settings
+        run: |
+          if [ -n "$SUPABASE_URL" ]; then
+            echo "window.BUILD_AI_APPEAL_API = \"${SUPABASE_URL%/}/functions/v1/fraud-appeal\";" > build/web/appeal-config.js
+          else
+            echo "window.BUILD_AI_APPEAL_API = \"\";" > build/web/appeal-config.js
+          fi
+
+      # The billing page (billing.html) signs in with the app's account and calls the billing function. The
+      # anon key is public by design (it is also inside the app); the page refuses any address that is not Supabase.
+      - name: Write the billing page settings
+        run: |
+          if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_ANON_KEY" ]; then
+            echo "window.BUILD_AI_BILLING = { url: \"${SUPABASE_URL%/}\", anonKey: \"${SUPABASE_ANON_KEY}\" };" > build/web/billing-config.js
+          else
+            echo "window.BUILD_AI_BILLING = {};" > build/web/billing-config.js
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-ai-web
+          path: build/web
+          retention-days: 30
+
+      # The Flutter build happens here, not on Vercel. Vercel only receives the finished files.
+      - name: Deploy to Vercel
+        if: ${{ inputs.deploy_web || startsWith(github.ref, 'refs/tags/') }}
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "::warning::VERCEL_TOKEN, VERCEL_ORG_ID or VERCEL_PROJECT_ID is not set. Skipping the Vercel deploy."
+            exit 0
+          fi
+          npx --yes vercel@latest pull --yes --environment=production --token "$VERCEL_TOKEN"
+          rm -rf .vercel/output
+          mkdir -p .vercel/output/static
+          cp -r build/web/. .vercel/output/static/
+          cp vercel/config.json .vercel/output/config.json
+          npx --yes vercel@latest deploy --prebuilt --prod --token "$VERCEL_TOKEN"

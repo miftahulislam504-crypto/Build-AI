@@ -1,0 +1,117 @@
+name: Deploy functions
+
+# Deploys the Edge Functions in supabase/functions (public-api, embed-items, ai-playground,
+# owner-answer, order-actions, channels, channel-worker, messenger-webhook, facebook-callback, meta-data-deletion,
+# whatsapp-webhook, whatsapp-connect, couriers, courier-worker, fraud, fraud-appeal, content, content-worker, ad-plan,
+# billing, payment-webhook, billing-worker, admin)
+# and stores the provider settings that are set as repository secrets as function secrets:
+# embeddings, Gemini, email alerts, the Meta (Facebook) app settings, the two optional picture/voice
+# settings (MEDIA_ENABLED, MEDIA_MP4_AUDIO_MIME) and the WhatsApp settings (META_WA_CONFIG_ID,
+# META_WA_COEXISTENCE and the optional WHATSAPP_* numbers) and the optional COURIER_* settings (courier
+# server addresses and polling numbers; none is needed, the defaults work) and the optional SMS_GATEWAY_*
+# settings (the SMS provider for the customer appeal page; without them the page says it is not available)
+# and the optional ADPLAN_* settings (the stronger model and the time limits of the Ad plan job; without them
+# it uses the chat model with high thinking)
+# and the optional billing settings (BILLING_WEBHOOK_SECRET: the secret of the bKash message receiver; BILLING_URL:
+# the billing page address in emails, default is APP_URL plus /billing.html).
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      EMBEDDING_API_KEY: ${{ secrets.EMBEDDING_API_KEY }}
+      EMBEDDING_BASE_URL: ${{ secrets.EMBEDDING_BASE_URL }}
+      EMBEDDING_MODEL: ${{ secrets.EMBEDDING_MODEL }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODEL: ${{ secrets.GEMINI_MODEL }}
+      GEMINI_THINKING_LEVEL: ${{ secrets.GEMINI_THINKING_LEVEL }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      NOTIFY_FROM_EMAIL: ${{ secrets.NOTIFY_FROM_EMAIL }}
+      APP_URL: ${{ secrets.APP_URL }}
+      META_APP_ID: ${{ secrets.META_APP_ID }}
+      META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+      META_VERIFY_TOKEN: ${{ secrets.META_VERIFY_TOKEN }}
+      TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY }}
+      META_GRAPH_VERSION: ${{ secrets.META_GRAPH_VERSION }}
+      META_LOGIN_CONFIG_ID: ${{ secrets.META_LOGIN_CONFIG_ID }}
+      FACEBOOK_REDIRECT_URI: ${{ secrets.FACEBOOK_REDIRECT_URI }}
+      MEDIA_ENABLED: ${{ secrets.MEDIA_ENABLED }}
+      MEDIA_MP4_AUDIO_MIME: ${{ secrets.MEDIA_MP4_AUDIO_MIME }}
+      META_WA_CONFIG_ID: ${{ secrets.META_WA_CONFIG_ID }}
+      META_WA_COEXISTENCE: ${{ secrets.META_WA_COEXISTENCE }}
+      WHATSAPP_FREE_SERVICE_MESSAGES: ${{ secrets.WHATSAPP_FREE_SERVICE_MESSAGES }}
+      WHATSAPP_FREE_BUFFER: ${{ secrets.WHATSAPP_FREE_BUFFER }}
+      WHATSAPP_NEAR_RATIO: ${{ secrets.WHATSAPP_NEAR_RATIO }}
+      WHATSAPP_FEP_WINDOW_HOURS: ${{ secrets.WHATSAPP_FEP_WINDOW_HOURS }}
+      WHATSAPP_FIRST_REPLY_HOURS: ${{ secrets.WHATSAPP_FIRST_REPLY_HOURS }}
+      COURIER_STEADFAST_URL: ${{ secrets.COURIER_STEADFAST_URL }}
+      COURIER_PATHAO_URL: ${{ secrets.COURIER_PATHAO_URL }}
+      COURIER_PATHAO_SANDBOX_URL: ${{ secrets.COURIER_PATHAO_SANDBOX_URL }}
+      COURIER_REDX_URL: ${{ secrets.COURIER_REDX_URL }}
+      COURIER_REDX_SANDBOX_URL: ${{ secrets.COURIER_REDX_SANDBOX_URL }}
+      COURIER_PAPERFLY_URL: ${{ secrets.COURIER_PAPERFLY_URL }}
+      COURIER_CARRYBEE_URL: ${{ secrets.COURIER_CARRYBEE_URL }}
+      COURIER_CARRYBEE_SANDBOX_URL: ${{ secrets.COURIER_CARRYBEE_SANDBOX_URL }}
+      COURIER_DEFAULT_WEIGHT_GRAMS: ${{ secrets.COURIER_DEFAULT_WEIGHT_GRAMS }}
+      COURIER_POLL_MINUTES: ${{ secrets.COURIER_POLL_MINUTES }}
+      COURIER_POLL_MAX_DAYS: ${{ secrets.COURIER_POLL_MAX_DAYS }}
+      COURIER_POLL_BATCH: ${{ secrets.COURIER_POLL_BATCH }}
+      COURIER_TIMEOUT_MS: ${{ secrets.COURIER_TIMEOUT_MS }}
+      COURIER_RUN_BUDGET_SECONDS: ${{ secrets.COURIER_RUN_BUDGET_SECONDS }}
+      SMS_GATEWAY_URL: ${{ secrets.SMS_GATEWAY_URL }}
+      SMS_GATEWAY_METHOD: ${{ secrets.SMS_GATEWAY_METHOD }}
+      SMS_GATEWAY_FORMAT: ${{ secrets.SMS_GATEWAY_FORMAT }}
+      SMS_GATEWAY_HEADERS: ${{ secrets.SMS_GATEWAY_HEADERS }}
+      SMS_GATEWAY_BODY: ${{ secrets.SMS_GATEWAY_BODY }}
+      SMS_GATEWAY_OK_TEXT: ${{ secrets.SMS_GATEWAY_OK_TEXT }}
+      ADPLAN_MODEL: ${{ secrets.ADPLAN_MODEL }}
+      ADPLAN_THINKING_LEVEL: ${{ secrets.ADPLAN_THINKING_LEVEL }}
+      ADPLAN_THINKING_BUDGET: ${{ secrets.ADPLAN_THINKING_BUDGET }}
+      ADPLAN_MAX_OUTPUT_TOKENS: ${{ secrets.ADPLAN_MAX_OUTPUT_TOKENS }}
+      ADPLAN_TIMEOUT_MS: ${{ secrets.ADPLAN_TIMEOUT_MS }}
+      ADPLAN_RUN_BUDGET_MS: ${{ secrets.ADPLAN_RUN_BUDGET_MS }}
+      BILLING_WEBHOOK_SECRET: ${{ secrets.BILLING_WEBHOOK_SECRET }}
+      BILLING_URL: ${{ secrets.BILLING_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Set function secrets
+        run: |
+          args=()
+          for name in EMBEDDING_API_KEY EMBEDDING_BASE_URL EMBEDDING_MODEL GEMINI_API_KEY GEMINI_MODEL GEMINI_THINKING_LEVEL RESEND_API_KEY NOTIFY_FROM_EMAIL APP_URL META_APP_ID META_APP_SECRET META_VERIFY_TOKEN TOKEN_ENCRYPTION_KEY META_GRAPH_VERSION META_LOGIN_CONFIG_ID FACEBOOK_REDIRECT_URI MEDIA_ENABLED MEDIA_MP4_AUDIO_MIME META_WA_CONFIG_ID META_WA_COEXISTENCE WHATSAPP_FREE_SERVICE_MESSAGES WHATSAPP_FREE_BUFFER WHATSAPP_NEAR_RATIO WHATSAPP_FEP_WINDOW_HOURS WHATSAPP_FIRST_REPLY_HOURS COURIER_STEADFAST_URL COURIER_PATHAO_URL COURIER_PATHAO_SANDBOX_URL COURIER_REDX_URL COURIER_REDX_SANDBOX_URL COURIER_PAPERFLY_URL COURIER_CARRYBEE_URL COURIER_CARRYBEE_SANDBOX_URL COURIER_DEFAULT_WEIGHT_GRAMS COURIER_POLL_MINUTES COURIER_POLL_MAX_DAYS COURIER_POLL_BATCH COURIER_TIMEOUT_MS COURIER_RUN_BUDGET_SECONDS SMS_GATEWAY_URL SMS_GATEWAY_METHOD SMS_GATEWAY_FORMAT SMS_GATEWAY_HEADERS SMS_GATEWAY_BODY SMS_GATEWAY_OK_TEXT ADPLAN_MODEL ADPLAN_THINKING_LEVEL ADPLAN_THINKING_BUDGET ADPLAN_MAX_OUTPUT_TOKENS ADPLAN_TIMEOUT_MS ADPLAN_RUN_BUDGET_MS BILLING_WEBHOOK_SECRET BILLING_URL; do
+            value="${!name}"
+            if [ -n "$value" ]; then args+=("$name=$value"); fi
+          done
+          if [ -z "$EMBEDDING_API_KEY" ]; then
+            echo "::warning::EMBEDDING_API_KEY is not set. Items will not get embeddings; name search still works."
+          fi
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::warning::GEMINI_API_KEY is not set. The AI test chat will say it is not configured."
+          fi
+          if [ -z "$RESEND_API_KEY" ] || [ -z "$NOTIFY_FROM_EMAIL" ]; then
+            echo "::warning::RESEND_API_KEY or NOTIFY_FROM_EMAIL is not set. Owner alerts by email are off."
+          fi
+          if [ -z "$META_APP_ID" ] || [ -z "$META_APP_SECRET" ] || [ -z "$META_VERIFY_TOKEN" ] || [ -z "$TOKEN_ENCRYPTION_KEY" ]; then
+            echo "::warning::META_APP_ID, META_APP_SECRET, META_VERIFY_TOKEN or TOKEN_ENCRYPTION_KEY is not set. Messenger cannot be connected (see docs/META_SETUP.md)."
+          fi
+          if [ -z "$META_WA_CONFIG_ID" ]; then
+            echo "::warning::META_WA_CONFIG_ID is not set. WhatsApp cannot be connected (see docs/META_SETUP.md, WhatsApp)."
+          fi
+          if [ -z "$BILLING_WEBHOOK_SECRET" ]; then
+            echo "::warning::BILLING_WEBHOOK_SECRET is not set. The payment-webhook function answers 503, so forwarded bKash messages are not used (you approve every payment by hand)."
+          fi
+          if [ "${#args[@]}" -gt 0 ]; then
+            supabase secrets set --project-ref "$SUPABASE_PROJECT_REF" "${args[@]}"
+          fi
+
+      - name: Deploy functions
+        run: supabase functions deploy --project-ref "$SUPABASE_PROJECT_REF"
