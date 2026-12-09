@@ -156,7 +156,7 @@ class _Header {
         ? null
         : r._text(who.join('\n'), r._style(11.5, weight: FontWeight.w500), InvoiceRenderer.contentWidth);
 
-    final leftHeight = _shop.height + (_contact == null ? 0 : 4 + _contact!.height);
+    final leftHeight = _shop.height + (_contact == null ? 0 : 4 + _contact.height);
     final rightHeight = _title.height + 4 + _meta.height;
     _topHeight = leftHeight > rightHeight ? leftHeight : rightHeight;
     height = _topHeight + 16 + 1 + 14 + _billTo.height + 2 + (_who?.height ?? 0) + 22;
@@ -173,7 +173,7 @@ class _Header {
 
   double paint(Canvas canvas, double y) {
     _shop.paint(canvas, Offset(InvoiceRenderer.margin, y));
-    if (_contact != null) _contact!.paint(canvas, Offset(InvoiceRenderer.margin, y + _shop.height + 4));
+    if (_contact != null) _contact.paint(canvas, Offset(InvoiceRenderer.margin, y + _shop.height + 4));
     const rightX = InvoiceRenderer.margin + InvoiceRenderer.contentWidth * 0.58;
     _title.paint(canvas, Offset(rightX, y));
     _meta.paint(canvas, Offset(rightX, y + _title.height + 4));
@@ -190,8 +190,8 @@ class _Header {
     _billTo.paint(canvas, Offset(InvoiceRenderer.margin, next));
     next += _billTo.height + 2;
     if (_who != null) {
-      _who!.paint(canvas, Offset(InvoiceRenderer.margin, next));
-      next += _who!.height;
+      _who.paint(canvas, Offset(InvoiceRenderer.margin, next));
+      next += _who.height;
     }
     return next + 22;
   }

@@ -1,6 +1,6 @@
 # Build AI - Progress
 
-Last updated: 29 Nov 2026
+Last updated: 9 Dec 2026
 
 Stack (decided): Flutter (Android + Web), Supabase (Auth, Postgres + pgvector, Storage, Edge Functions, Realtime),
 GitHub Actions for builds, Vercel for the web app. LLM: Gemini. Email alerts via Resend. No Firebase anywhere.
@@ -47,6 +47,15 @@ Details: `docs/phases/PHASE-11.md` (what was built, decisions, hand-test steps, 
 - [ ] Fill the blanks in the privacy and terms drafts and have them read by a lawyer
 - [ ] **Build in-app account deletion** before the Play Store (not built; ask me for it as the next small phase)
 - [ ] The release steps in `docs/RELEASE.md` (upload key, secrets, **Release Android**, Play Console, Data safety form)
+
+### CI fix, 9 Dec 2026 (first CI run, `flutter analyze`)
+
+- [x] `auth_repository.dart`: the `show OAuthProvider, SupabaseClient, User` limit on the `supabase_flutter` import hid the `signInWithOAuth` extension (analyzer error); the import is now unrestricted
+- [x] `invoice_renderer.dart`: removed 4 needless `!` on `_contact` and `_who` (they are already promoted after the null check)
+- [x] `shop_form_screen.dart`: removed the unused local `text` in `build`
+- Not touched: the `material.dart is deprecated` infos (info only, `--no-fatal-infos`) and `anonKey` in `main.dart` (info only)
+- Checked here: `tools/check_no_emoji.py` and `tools/check_order_flow.py` pass. **`flutter analyze` and `flutter test` were not run** (no Flutter SDK here): run **CI** again to confirm
+- [ ] **Deploy database** and **Deploy functions** fail at "Invalid access token format": set the repository secret `SUPABASE_ACCESS_TOKEN` to a Supabase personal access token (`sbp_...`, Account, Access Tokens), no spaces or quotes; check `SUPABASE_PROJECT_REF` and `SUPABASE_DB_PASSWORD` too (needs you)
 
 ### Known gaps (Phase 11)
 

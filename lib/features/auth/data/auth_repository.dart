@@ -1,7 +1,6 @@
 import 'package:build_ai/core/config/app_config.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:supabase_flutter/supabase_flutter.dart'
-    show OAuthProvider, SupabaseClient, User;
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// All Supabase Auth calls live here so screens stay free of SDK details.
 ///

@@ -151,8 +151,6 @@ class _ShopFormScreenState extends ConsumerState<ShopFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-
     final form = Form(
       key: _formKey,
       child: Column(
