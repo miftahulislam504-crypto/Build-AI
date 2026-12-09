@@ -9,7 +9,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'customer_models_test.dart' show customerJson;
 
 Widget host(Widget child, List<Override> overrides) {
+  // A new key for every pump: Riverpod does not allow the number of overrides of one scope to change.
   return ProviderScope(
+    key: UniqueKey(),
     overrides: overrides,
     child: MaterialApp(home: Scaffold(body: child)),
   );

@@ -47,7 +47,7 @@ class FraudCheck {
   int get total => delivered + cancelled + returned;
 
   factory FraudCheck.fromJson(Map<String, dynamic> json) {
-    int whole(Object? v) => (v as num?)?.toInt() ?? 0;
+    int whole(Object? v) => v is num ? v.toInt() : 0;
     final flagged = json['flagged'] == true;
     return FraudCheck(
       phone: (json['phone'] as String?) ?? '',

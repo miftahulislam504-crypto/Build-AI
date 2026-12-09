@@ -110,7 +110,7 @@ jobs:
             echo "::warning::BILLING_WEBHOOK_SECRET is not set. The payment-webhook function answers 503, so forwarded bKash messages are not used (you approve every payment by hand)."
           fi
           if [ "${#args[@]}" -gt 0 ]; then
-            supabase secrets set --project-ref "$SUPABASE_PROJECT_REF" "${args[@]}"
+            supabase secrets set --yes --project-ref "$SUPABASE_PROJECT_REF" "${args[@]}"
           fi
 
       - name: Deploy functions

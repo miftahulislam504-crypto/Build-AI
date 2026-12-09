@@ -55,7 +55,12 @@ Details: `docs/phases/PHASE-11.md` (what was built, decisions, hand-test steps, 
 - [x] `shop_form_screen.dart`: removed the unused local `text` in `build`
 - Not touched: the `material.dart is deprecated` infos (info only, `--no-fatal-infos`) and `anonKey` in `main.dart` (info only)
 - Checked here: `tools/check_no_emoji.py` and `tools/check_order_flow.py` pass. **`flutter analyze` and `flutter test` were not run** (no Flutter SDK here): run **CI** again to confirm
-- [ ] **Deploy database** and **Deploy functions** fail at "Invalid access token format": set the repository secret `SUPABASE_ACCESS_TOKEN` to a Supabase personal access token (`sbp_...`, Account, Access Tokens), no spaces or quotes; check `SUPABASE_PROJECT_REF` and `SUPABASE_DB_PASSWORD` too (needs you)
+- [x] `SUPABASE_ACCESS_TOKEN` secret fixed by you (Link project now passes). Analyze passes in CI
+- [x] **Deploy database**: `supabase db push` aimed at a local stack by default in the latest CLI (`ECONNREFUSED 127.0.0.1:54322`); now `supabase db push --remote --yes`
+- [x] **Deploy functions**: `supabase secrets set` needs a confirmation and CI has no terminal; now `supabase secrets set --yes --project-ref ...`. The `--project-ref is deprecated, use --remote=<ref>` line is only a warning and was left as it is
+- [x] `fraud.dart`: `FraudCheck.fromJson` threw on a text value (`'x' as num?`); the helper is now `v is num ? v.toInt() : 0` (test `fraud_models_test.dart` expects zeros). `FraudStatus.fromJson` has the same one-line helper and was not touched
+- [x] `network_flag_notice_test.dart`: the test pumped the same `ProviderScope` with 1, 0 and 1 overrides, which Riverpod forbids (assert in debug); `host()` now gives each pump a `UniqueKey`
+- [ ] Run **CI** again (`flutter test` was not run here), then **Deploy database**, then **Deploy functions**. If Deploy functions asks for a confirmation again at `functions deploy`, add `--yes` there too
 
 ### Known gaps (Phase 11)
 
