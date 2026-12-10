@@ -1,6 +1,6 @@
 # Build AI - Progress
 
-Last updated: 9 Dec 2026
+Last updated: 10 Dec 2026
 
 Stack (decided): Flutter (Android + Web), Supabase (Auth, Postgres + pgvector, Storage, Edge Functions, Realtime),
 GitHub Actions for builds, Vercel for the web app. LLM: Gemini. Email alerts via Resend. No Firebase anywhere.
@@ -23,6 +23,15 @@ GitHub Actions for builds, Vercel for the web app. LLM: Gemini. Email alerts via
 | 11 | Billing and Launch | **Code written, never run**: not against a database, bKash, Supabase, Vercel, Google Play or Flutter (the Dart and the billing page were written without a compiler or browser). TypeScript tests pass (703 in all, 46 new). The SQL is untested and the bKash message format comes from public examples: see `docs/phases/PHASE-11.md`. **No in-app account deletion yet (Google Play requires it).** |
 
 Rule: at the end of every phase the whole project is delivered as one ZIP, and this file is updated.
+
+## CI fixes - Build workflow (10 Dec 2026)
+
+The first run of the **Build** workflow failed in two jobs. Both are fixed in `.github/workflows/build.yml` and nothing else was changed. **Not yet re-run on GitHub.**
+
+- [x] **android, "Install signing keystore (optional)"**: `base64: invalid input`. The secret `ANDROID_DEBUG_KEYSTORE_BASE64` was set but not clean base64 (a pasted secret with a space, quote or broken line). The step now strips spaces and quotes, decodes to a temp file and checks it with `keytool` (password `android`) before installing it. A bad secret now only prints a warning and the build uses a new signing key, as when the secret is not set. The old step also left a half-written keystore behind.
+- [x] **web, "Deploy to Vercel"**: `The projectSettings object is required for new projects`. The Vercel project is empty (README 2.3), so this is its first deployment and Vercel wanted the project settings. The deploy command now has `--yes`, which lets Vercel detect them itself (the error text names this option).
+- [ ] Run **Build** again (Actions, Run workflow, tick "Deploy the web build to Vercel") and check both jobs are green. If the Android step prints "is not a valid keystore", save the secret again from the one line printed by `tools/gen_debug_keystore.sh`.
+- Tested: the new keystore step against 8 secrets with a real `keytool` (valid, wrapped lines, spaces, quotes and CRLF, garbage, not a keystore, wrong password, truncated); the old step reproduced the same `invalid input` error. All workflow files parse, `tools/check_no_emoji.py` passes. **Not run:** GitHub Actions and Vercel themselves. The Vercel cause comes from the error text, Vercel's docs and public issue reports, not from a run; if it still fails, send the new log.
 
 ## Phase 11 - Billing and Launch
 
