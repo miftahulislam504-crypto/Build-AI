@@ -60,7 +60,9 @@ Details: `docs/phases/PHASE-11.md` (what was built, decisions, hand-test steps, 
 - [x] **Deploy functions**: `supabase secrets set` needs a confirmation and CI has no terminal; now `supabase secrets set --yes --project-ref ...`. The `--project-ref is deprecated, use --remote=<ref>` line is only a warning and was left as it is
 - [x] `fraud.dart`: `FraudCheck.fromJson` threw on a text value (`'x' as num?`); the helper is now `v is num ? v.toInt() : 0` (test `fraud_models_test.dart` expects zeros). `FraudStatus.fromJson` has the same one-line helper and was not touched
 - [x] `network_flag_notice_test.dart`: the test pumped the same `ProviderScope` with 1, 0 and 1 overrides, which Riverpod forbids (assert in debug); `host()` now gives each pump a `UniqueKey`
-- [ ] Run **CI** again (`flutter test` was not run here), then **Deploy database**, then **Deploy functions**. If Deploy functions asks for a confirmation again at `functions deploy`, add `--yes` there too
+- [x] CI (analyze and test) and **Deploy database** pass (confirmed by you, 9 Dec 2026). `Set function secrets` passes
+- [x] **Deploy functions**: `supabase functions deploy` also asked for a confirmation ("Deploy 23 Functions"); now `supabase functions deploy --yes --project-ref ...`
+- [ ] Run **Deploy functions** again
 
 ### Known gaps (Phase 11)
 
