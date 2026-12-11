@@ -14,8 +14,9 @@
 6. The payment-webhook function checks a shared secret in constant time before it reads the body, and
    the billing page never sends a price.
 7. No billing or admin code touches the cost-price table.
-8. The billing page and the app have no emoji and the app has no link or button that opens the billing
-   page (store payment rules): the Dart code never mentions billing.html.
+8. The billing page and the app have no emoji. The Android app has no link or button that opens the billing
+   page (store payment rules). Only one Dart file, the Plan and billing screen, may mention billing.html, and
+   its button must sit behind kIsWeb, so the link exists in the web build only.
 """
 import pathlib
 import re
@@ -117,11 +118,24 @@ for folder in ("billing", "admin"):
 if "items_private" in code or "cost_price" in code:
     fail("the billing migration must not mention the cost-price table")
 
-# 8. the app never opens the billing page
+# 8. only the web build opens the billing page
+ALLOWED = ROOT / "lib" / "features" / "billing" / "presentation" / "billing_screen.dart"
 for f in (ROOT / "lib").rglob("*.dart"):
     text = f.read_text(encoding="utf-8")
+    if f == ALLOWED:
+        continue
     if "billing.html" in text or "url_launcher" in text and "billing" in text.lower():
-        fail(f"{f.relative_to(ROOT)}: the app must not link to the billing page")
+        fail(f"{f.relative_to(ROOT)}: only the Plan and billing screen may link to the billing page")
+if not ALLOWED.exists():
+    fail("the Plan and billing screen is missing")
+else:
+    screen = ALLOWED.read_text(encoding="utf-8")
+    if "kIsWeb" not in screen:
+        fail("billing_screen.dart: the link to the billing page must be behind kIsWeb")
+    for match in re.finditer(r"_openBilling\(context\)", screen):
+        before = screen[: match.start()]
+        if not re.search(r"if \(kIsWeb\)\s*AppButton\([^;]*$", before, re.S):
+            fail("billing_screen.dart: _openBilling may only be called from the button under `if (kIsWeb)`")
 
 if problems:
     print("Billing checks failed:")

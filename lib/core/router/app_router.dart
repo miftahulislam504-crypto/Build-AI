@@ -7,6 +7,7 @@ import 'package:build_ai/features/ai/presentation/playground_screen.dart';
 import 'package:build_ai/features/auth/application/auth_providers.dart';
 import 'package:build_ai/features/auth/presentation/login_screen.dart';
 import 'package:build_ai/features/auth/presentation/splash_screen.dart';
+import 'package:build_ai/features/billing/presentation/billing_screen.dart';
 import 'package:build_ai/features/channels/presentation/agents_screen.dart';
 import 'package:build_ai/features/channels/presentation/whatsapp_connect_screen.dart';
 import 'package:build_ai/features/channels/presentation/channel_screen.dart';
@@ -49,7 +50,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// A short fade. Skipped when the system asks to reduce motion.
+/// A short fade with a tiny rise. Skipped when the system asks to reduce motion.
 CustomTransitionPage<void> fadePage({
   required GoRouterState state,
   required Widget child,
@@ -61,7 +62,14 @@ CustomTransitionPage<void> fadePage({
     reverseTransitionDuration: AppMotion.fast,
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
       if (MediaQuery.of(context).disableAnimations) return child;
-      return FadeTransition(opacity: animation, child: child);
+      final curved = CurvedAnimation(parent: animation, curve: AppMotion.curve);
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(begin: const Offset(0, 0.015), end: Offset.zero).animate(curved),
+          child: child,
+        ),
+      );
     },
   );
 }
@@ -246,6 +254,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                           state: state,
                           child: switch (destination.slug) {
                             'settings' => const SettingsScreen(),
+                            'billing' => const BillingScreen(),
                             'playground' => const PlaygroundScreen(),
                             'agents' => const AgentsScreen(),
                             'couriers' => const CouriersScreen(),

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// One of the five primary destinations (bottom bar on phones, sidebar on wide screens).
+/// One of the five primary destinations (bottom bar on phones, top dock on wide screens).
 class AppDestination {
   const AppDestination({
     required this.label,
@@ -50,6 +50,13 @@ class MoreDestinations {
   const MoreDestinations._();
 
   static const List<MoreDestination> all = <MoreDestination>[
+    MoreDestination(
+      slug: 'billing',
+      title: 'Plan and billing',
+      description: 'Your plan, and how to buy or renew it.',
+      icon: Icons.workspace_premium_outlined,
+      available: true,
+    ),
     MoreDestination(
       slug: 'playground',
       title: 'AI Playground',

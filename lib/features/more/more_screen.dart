@@ -1,5 +1,6 @@
 import 'package:build_ai/core/router/destinations.dart';
 import 'package:build_ai/core/theme/tokens.dart';
+import 'package:build_ai/core/widgets/glass_card.dart';
 import 'package:build_ai/core/widgets/screen_scaffold.dart';
 import 'package:build_ai/core/widgets/status_badge.dart';
 import 'package:build_ai/features/admin/application/admin_providers.dart';
@@ -10,6 +11,9 @@ import 'package:go_router/go_router.dart';
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
 
+  /// From this width the tiles sit in two columns.
+  static const double _twoColumnsFrom = 640;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // The Admin entry is for the operator only. The server checks again on every call.
@@ -19,17 +23,27 @@ class MoreScreen extends ConsumerWidget {
     return ScreenScaffold(
       title: 'More',
       children: <Widget>[
-        for (var i = 0; i < items.length; i++) ...<Widget>[
-          if (i > 0) const Divider(),
-          _MoreRow(destination: items[i]),
-        ],
+        LayoutBuilder(
+          builder: (context, box) {
+            final twoColumns = box.maxWidth >= _twoColumnsFrom;
+            final tileWidth = twoColumns ? (box.maxWidth - AppSpacing.m) / 2 : box.maxWidth;
+            return Wrap(
+              spacing: AppSpacing.m,
+              runSpacing: AppSpacing.m,
+              children: <Widget>[
+                for (final item in items)
+                  SizedBox(width: tileWidth, child: _MoreTile(destination: item)),
+              ],
+            );
+          },
+        ),
       ],
     );
   }
 }
 
-class _MoreRow extends StatelessWidget {
-  const _MoreRow({required this.destination});
+class _MoreTile extends StatelessWidget {
+  const _MoreTile({required this.destination});
 
   final MoreDestination destination;
 
@@ -37,34 +51,44 @@ class _MoreRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
 
-    return InkWell(
+    return GlassCard(
       onTap: () => context.go(destination.path),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.l),
-        child: Row(
-          children: <Widget>[
-            Icon(destination.icon, size: 24),
-            const SizedBox(width: AppSpacing.l),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(destination.title, style: text.titleMedium),
-                  const SizedBox(height: 2),
-                  Text(
-                    destination.description,
-                    style: text.bodyMedium?.copyWith(color: AppColors.gray500),
-                  ),
-                ],
-              ),
+      padding: const EdgeInsets.all(AppSpacing.l),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: AppColors.gray100,
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
-            const SizedBox(width: AppSpacing.m),
-            if (!destination.available)
-              const StatusBadge(label: 'Coming soon')
-            else
-              const Icon(Icons.chevron_right),
-          ],
-        ),
+            child: Icon(destination.icon, size: 22, color: AppColors.blue),
+          ),
+          const SizedBox(width: AppSpacing.l),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(destination.title, style: text.titleMedium),
+                const SizedBox(height: 2),
+                Text(
+                  destination.description,
+                  style: text.bodyMedium?.copyWith(color: AppColors.gray500),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.m),
+          if (!destination.available)
+            const StatusBadge(label: 'Coming soon')
+          else
+            const Padding(
+              padding: EdgeInsets.only(top: 10),
+              child: Icon(Icons.chevron_right, color: AppColors.gray500),
+            ),
+        ],
       ),
     );
   }

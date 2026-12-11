@@ -60,26 +60,41 @@ class AppTheme {
 
   static ButtonStyle _filledStyle() {
     return _buttonBase().copyWith(
-      backgroundColor: WidgetStateProperty.resolveWith<Color?>(
-        (states) => states.contains(WidgetState.disabled) ? AppColors.gray300 : AppColors.black,
-      ),
+      backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
+        if (states.contains(WidgetState.disabled)) return AppColors.gray200;
+        if (states.contains(WidgetState.hovered) || states.contains(WidgetState.pressed)) {
+          return AppColors.blue;
+        }
+        return AppColors.navy;
+      }),
       foregroundColor: WidgetStateProperty.resolveWith<Color?>(
         (states) => states.contains(WidgetState.disabled) ? AppColors.gray500 : AppColors.white,
       ),
+      shadowColor: WidgetStatePropertyAll<Color?>(AppColors.blue.withValues(alpha: 0.35)),
+      elevation: WidgetStateProperty.resolveWith<double?>(
+        (states) => states.contains(WidgetState.hovered) ? 6 : 0,
+      ),
+      animationDuration: AppMotion.smooth,
     );
   }
 
   static ButtonStyle _outlinedStyle() {
     return _buttonBase().copyWith(
-      backgroundColor: const WidgetStatePropertyAll<Color?>(AppColors.white),
+      backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
+        if (states.contains(WidgetState.hovered) || states.contains(WidgetState.pressed)) {
+          return AppColors.gray100;
+        }
+        return AppColors.glassFillStrong;
+      }),
       foregroundColor: WidgetStateProperty.resolveWith<Color?>(
-        (states) => states.contains(WidgetState.disabled) ? AppColors.gray500 : AppColors.black,
+        (states) => states.contains(WidgetState.disabled) ? AppColors.gray500 : AppColors.navy,
       ),
-      side: WidgetStateProperty.resolveWith<BorderSide?>(
-        (states) => BorderSide(
-          color: states.contains(WidgetState.disabled) ? AppColors.gray300 : AppColors.black,
-        ),
-      ),
+      side: WidgetStateProperty.resolveWith<BorderSide?>((states) {
+        if (states.contains(WidgetState.disabled)) return const BorderSide(color: AppColors.gray200);
+        if (states.contains(WidgetState.hovered)) return const BorderSide(color: AppColors.blue);
+        return const BorderSide(color: AppColors.gray300);
+      }),
+      animationDuration: AppMotion.smooth,
     );
   }
 
@@ -87,7 +102,7 @@ class AppTheme {
     return _buttonBase().copyWith(
       minimumSize: const WidgetStatePropertyAll<Size>(Size(48, 44)),
       foregroundColor: WidgetStateProperty.resolveWith<Color?>(
-        (states) => states.contains(WidgetState.disabled) ? AppColors.gray500 : AppColors.black,
+        (states) => states.contains(WidgetState.disabled) ? AppColors.gray500 : AppColors.blue,
       ),
     );
   }
@@ -95,14 +110,14 @@ class AppTheme {
   static ThemeData light() {
     const scheme = ColorScheme(
       brightness: Brightness.light,
-      primary: AppColors.black,
+      primary: AppColors.navy,
       onPrimary: AppColors.white,
-      secondary: AppColors.gray700,
+      secondary: AppColors.blue,
       onSecondary: AppColors.white,
-      error: AppColors.black,
+      error: AppColors.navy,
       onError: AppColors.white,
       surface: AppColors.white,
-      onSurface: AppColors.black,
+      onSurface: AppColors.navy,
       outline: AppColors.gray300,
       outlineVariant: AppColors.gray200,
     );
@@ -110,24 +125,55 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: AppColors.white,
+      // Transparent so the soft blue backdrop (AppBackdrop, set in app.dart) shows behind every screen.
+      scaffoldBackgroundColor: Colors.transparent,
       canvasColor: AppColors.white,
       textTheme: _textTheme(),
-      splashFactory: NoSplash.splashFactory,
-      hoverColor: AppColors.gray100,
-      highlightColor: AppColors.gray100,
-      focusColor: AppColors.gray200,
+      splashFactory: InkRipple.splashFactory,
+      splashColor: AppColors.blue.withValues(alpha: 0.08),
+      hoverColor: AppColors.blue.withValues(alpha: 0.05),
+      highlightColor: AppColors.blue.withValues(alpha: 0.04),
+      focusColor: AppColors.blue.withValues(alpha: 0.10),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: AppColors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: AppColors.navy,
+        contentTextStyle: _style(14, FontWeight.w500, color: AppColors.white),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+      ),
       dividerTheme: const DividerThemeData(
         color: AppColors.gray200,
         thickness: 1,
         space: 1,
       ),
-      iconTheme: const IconThemeData(color: AppColors.black),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(color: AppColors.black),
+      iconTheme: const IconThemeData(color: AppColors.navy),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(color: AppColors.blue),
       textSelectionTheme: const TextSelectionThemeData(
-        cursorColor: AppColors.black,
+        cursorColor: AppColors.blue,
         selectionColor: AppColors.gray200,
-        selectionHandleColor: AppColors.black,
+        selectionHandleColor: AppColors.blue,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith<Color?>(
+          (states) => states.contains(WidgetState.selected) ? AppColors.white : AppColors.gray500,
+        ),
+        trackColor: WidgetStateProperty.resolveWith<Color?>(
+          (states) => states.contains(WidgetState.selected) ? AppColors.blue : AppColors.gray200,
+        ),
+        trackOutlineColor: WidgetStateProperty.resolveWith<Color?>(
+          (states) => states.contains(WidgetState.selected) ? AppColors.blue : AppColors.gray300,
+        ),
       ),
       filledButtonTheme: FilledButtonThemeData(style: _filledStyle()),
       outlinedButtonTheme: OutlinedButtonThemeData(style: _outlinedStyle()),

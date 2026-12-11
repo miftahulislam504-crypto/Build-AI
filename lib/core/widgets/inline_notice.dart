@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 enum NoticeKind { error, info }
 
 /// A message shown inside a form. Meaning is carried by an icon and a label,
-/// not by colour: errors have a black outline and bold text, info is grey.
+/// not by colour alone: errors have a deep blue outline and bold text, info is soft blue.
 class InlineNotice extends StatelessWidget {
   const InlineNotice({super.key, required this.kind, required this.text});
 
@@ -28,7 +28,8 @@ class InlineNotice extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(AppSpacing.m),
         decoration: BoxDecoration(
-          border: Border.all(color: isError ? AppColors.black : AppColors.gray300),
+          color: isError ? AppColors.gray100 : AppColors.glassFillStrong,
+          border: Border.all(color: isError ? AppColors.navy : AppColors.gray300),
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         child: Row(

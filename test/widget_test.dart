@@ -138,6 +138,7 @@ void main() {
     expect(
       MoreDestinations.all.map((d) => d.title).toList(),
       <String>[
+        'Plan and billing',
         'AI Playground',
         'Agents',
         'Content',

@@ -112,15 +112,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  /// When the plan ends, in words. There is no buy button or link here on purpose (store payment rules).
+  /// When the plan ends, in words. Buying and renewing are on the Plan and billing screen.
   static String _planStatusText(Shop? shop) {
     if (shop == null || shop.planId == null) return 'No plan. The AI agent does not answer customers.';
     final end = shop.planExpiresAt;
     if (end == null) return 'Active';
     final now = DateTime.now();
-    if (end.isBefore(now)) return 'Ended on ${dhakaDateLabel(end)}. Renew on the website.';
+    if (end.isBefore(now)) return 'Ended on ${dhakaDateLabel(end)}. Renew in Plan and billing.';
     final days = end.difference(now).inDays;
-    if (days <= 3) return 'Ends on ${dhakaDateLabel(end)}. Renew on the website.';
+    if (days <= 3) return 'Ends on ${dhakaDateLabel(end)}. Renew in Plan and billing.';
     return 'Active until ${dhakaDateLabel(end)}';
   }
 
@@ -201,8 +201,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         const Divider(),
         KeyValueRow(label: 'Plan status', value: _planStatusText(shop)),
         const Divider(),
-        const KeyValueRow(label: 'Manage plan', value: 'Plans and extra messages are managed on the website.'),
+        const KeyValueRow(label: 'Manage plan', value: 'Buy or renew a plan, or add extra messages.'),
         const Divider(),
+        const SizedBox(height: AppSpacing.m),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: AppButton(
+            label: 'Plan and billing',
+            icon: Icons.workspace_premium_outlined,
+            style: AppButtonStyle.outlined,
+            onPressed: () => context.go('/more/billing'),
+          ),
+        ),
         const SizedBox(height: AppSpacing.xl),
         Text('AI agent', style: text.titleSmall),
         const SizedBox(height: AppSpacing.xs),

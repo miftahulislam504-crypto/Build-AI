@@ -20,8 +20,8 @@ lib/
     widgets/                     shared widgets (button, empty state, badge, ...)
   features/
     auth/                        login, sign-up, auth state
-    shell/                       bottom navigation (phone) and right sidebar (wide)
-    home, inbox, orders, customers, analytics, inventory, ai, channels, more, settings
+    shell/                       floating glass bar (phone) and floating glass dock at the top (wide)
+    home, inbox, orders, customers, analytics, inventory, ai, channels, more, settings, billing
 test/                            unit and widget tests
 tools/                           CI helper scripts
 supabase/migrations/             database schema and Row Level Security

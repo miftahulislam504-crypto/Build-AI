@@ -33,7 +33,7 @@ Actions, **Release Android**, Run workflow, give the version (for example `1.0.0
 3. **Privacy policy** address: `https://<your-vercel-app>/privacy.html`.
 4. **Data safety** form, from what the app does: it collects email, name, phone numbers and addresses of the shop's customers (entered by the owner), photos the owner uploads, messages from the connected channels; data is sent to Supabase, Google Gemini, Meta, Resend and the couriers the owner chooses; it is encrypted in transit; the owner can ask for deletion (the account deletion address). Answer from the real behavior, and re-read it when a phase adds a feature.
 5. **Account deletion**: the in-app option and the web address for the request (Play requires both). Not built yet.
-6. **Payments**: the app shows no prices, buy buttons or links, and plans are bought on the website. Read Google's current Payments policy for services used in the app; if Google asks for Play Billing, the fallback in the plan is to give the APK from the website instead of the Play Store.
+6. **Payments**: the Android app shows no prices, buy buttons or links, and plans are bought on the website. The web build has a Plan and billing screen with a button to the billing page (`kIsWeb` only; `tools/check_billing.py` enforces it); the Android build only says that plans are bought on the website. Read Google's current Payments policy for services used in the app; if Google asks for Play Billing, the fallback in the plan is to give the APK from the website instead of the Play Store.
 7. Content rating questionnaire, target audience (adults, business use), app category (Business), contact email, store listing text and screenshots (English UI).
 
 ## 5. After release

@@ -2,7 +2,6 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:build_ai/core/theme/app_theme.dart';
-import 'package:build_ai/core/theme/tokens.dart';
 import 'package:build_ai/core/utils/number_parse.dart';
 import 'package:build_ai/features/orders/invoice/invoice_data.dart';
 import 'package:build_ai/features/orders/invoice/invoice_layout.dart';
@@ -29,9 +28,9 @@ class InvoiceRenderer {
   static const double _priceCol = 100;
   static const double _amountCol = 110;
 
-  static const Color _ink = AppColors.black;
-  static const Color _muted = AppColors.gray500;
-  static const Color _line = AppColors.gray300;
+  static const Color _ink = Color(0xFF000000);
+  static const Color _muted = Color(0xFF737373);
+  static const Color _line = Color(0xFFD4D4D4);
 
   TextStyle _style(double size, {FontWeight weight = FontWeight.w400, Color color = _ink}) {
     return TextStyle(
@@ -88,7 +87,7 @@ class InvoiceRenderer {
       canvas.scale(scale, scale);
       canvas.drawRect(
         const Rect.fromLTWH(0, 0, pageWidth, pageHeight),
-        Paint()..color = AppColors.white,
+        Paint()..color = const Color(0xFFFFFFFF),
       );
       canvas.save();
       var y = margin;

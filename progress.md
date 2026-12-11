@@ -1,6 +1,6 @@
 # Build AI - Progress
 
-Last updated: 10 Dec 2026
+Last updated: 11 Dec 2026
 
 Stack (decided): Flutter (Android + Web), Supabase (Auth, Postgres + pgvector, Storage, Edge Functions, Realtime),
 GitHub Actions for builds, Vercel for the web app. LLM: Gemini. Email alerts via Resend. No Firebase anywhere.
@@ -24,6 +24,35 @@ GitHub Actions for builds, Vercel for the web app. LLM: Gemini. Email alerts via
 
 Rule: at the end of every phase the whole project is delivered as one ZIP, and this file is updated.
 
+## UI redesign and a way to buy a plan (11 Dec 2026)
+
+Asked for: the app was plain black and white (and the white looked washed out), the wide layout had a basic sidebar, and
+owners could not find how to buy a plan. Written, **not compiled or run** (no Flutter SDK here; `tools/check_billing.py`
+and `tools/check_no_emoji.py` were run and pass).
+
+### Done (written)
+
+- [x] **Palette: clean white + deep blue.** `core/theme/tokens.dart`: `navy` (`0A1F5C`), `blue` (`1F4FD8`), `sky`, soft blue tints; the old names (`black`, `gray50`..`gray700`) are kept and now point at navy and blue tints, so no screen needed a colour edit. New glass tokens, `AppRadius.lg/xl/pill`, `AppMotion.smooth`, `AppLayout` dock sizes.
+- [x] **Glassmorphism.** `GlassCard` (blur, white veil, light edge, soft blue shadow) and `AppBackdrop` (white with two soft blue glows, set once in `app.dart` so it sits behind every screen; the theme scaffold is transparent). Used for Home tiles, the empty state, the More tiles, the sign-in panel and the plan cards.
+- [x] **Smooth.** Sliding highlight and colour fade in the navigation (300 ms), a small rise on page change (still 180 ms), blue hover and focus states, frosted inputs.
+- [x] **No sidebar.** `features/shell/app_dock.dart` replaces `app_sidebar.dart`: a floating glass pill at the top centre with a sliding deep-blue highlight; brand on the left; a **Plans** button and the account chip on the right. Phones get a floating glass bar (`app_bottom_nav.dart`) with the same sliding highlight.
+- [x] **Buying a plan.** Finding: the app had no way to reach the billing page on purpose (store payment rules), and Settings only said "managed on the website" without a link. Now: **More, Plan and billing** (`features/billing/`) shows the plan, its end date, today's AI usage and the four steps to buy; on the **web build** a button opens `/billing.html`. A deep-blue banner on Home appears when there is no plan or it ends in 3 days or has ended (`PlanStatus`, unit tested); the dock's Plans button is on every wide screen; Settings has a Plan and billing button.
+- [x] **Android build unchanged on purpose:** no link, no price; the screen only says plans are bought on the website. `tools/check_billing.py` check 8 now allows exactly one file to mention `billing.html` and requires its button to sit under `if (kIsWeb)`.
+- [x] `billing.html` restyled to the same white and deep blue glass look (light and dark).
+- [x] Printed invoices stay plain black on white (the invoice renderer now has its own colours).
+- [x] Tests: `tokens_test.dart` rewritten (opaque, blue-leaning, WCAG AA contrast, dock fits), `plan_status_test.dart` new, More list test includes Plan and billing.
+
+### Left for you
+
+- [ ] Run `flutter analyze` and `flutter test`, then look at it in a browser at about 1000 px and 1400 px wide and on a phone: the dock, the backdrop glow, the blur on a slow phone.
+- [ ] Decide about the Android build: if Google allows an external link for your market, the Plans button can be shown there too (remove the `kIsWeb` guard and the check). Until you decide it stays as it was.
+- [ ] Other static pages (privacy, terms, appeal, wa-connect, fb-connected) are still black and white.
+
+### Known gaps
+
+- The in-app screen does not list prices; they are on the billing page (one source of truth, read from the database there).
+- Blur (`BackdropFilter`) costs on very old phones; glass is used on a few surfaces, not on every list row.
+
 ## CI fixes - Build workflow (10 Dec 2026)
 
 The first run of the **Build** workflow failed in two jobs. Both are fixed in `.github/workflows/build.yml` and nothing else was changed. **Not yet re-run on GitHub.**
@@ -45,7 +74,7 @@ Details: `docs/phases/PHASE-11.md` (what was built, decisions, hand-test steps, 
 - [x] **bKash**: approve in Admin, or forward the bKash "You have received" SMS to `payment-webhook` (secret `BILLING_WEBHOOK_SECRET`); a match notes "safe to approve" or, with **auto approve on (off by default)**, approves at once; the owner is emailed on approve and reject
 - [x] **Admin screens** (More, Admin, operators only): Payments, Shops (give or end a plan, add or take back messages), Plans and payment settings, Fraud reports (and clear a number), AI trace (no messages), Config (seasons, benchmarks, Ads Manager notes); every change is logged
 - [x] **Launch tools**: `release-android.yml` (signed `.aab` and `.apk`), `gen_upload_keystore.sh`, `android_release_signing.py` (tested on a sample file only), `load_test.ts` and `load_test_report.sql` (run against a local stand-in only), `RELEASE.md`
-- [x] CI: `tools/check_billing.py` (RLS, server-only tables, function grants, price from tables, one-use TrxID and packs, locked approve, webhook secret, no cost price, no link from the app) and a step for it; 46 new TypeScript tests (703 total, all pass, `tsc --strict` clean), 1 new Dart test file (not run)
+- [x] CI: `tools/check_billing.py` (RLS, server-only tables, function grants, price from tables, one-use TrxID and packs, locked approve, webhook secret, no cost price, no link from the Android app) and a step for it; 46 new TypeScript tests (703 total, all pass, `tsc --strict` clean), 1 new Dart test file (not run)
 
 ### Left in Phase 11 (needs you)
 

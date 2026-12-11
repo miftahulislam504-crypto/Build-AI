@@ -1,7 +1,7 @@
 import 'package:build_ai/core/theme/tokens.dart';
 import 'package:flutter/material.dart';
 
-/// Status as text: filled black for the active state, outline for everything else.
+/// Status as text: filled deep blue for the active state, a soft outline for everything else.
 class StatusBadge extends StatelessWidget {
   const StatusBadge({super.key, required this.label, this.filled = false});
 
@@ -13,12 +13,12 @@ class StatusBadge extends StatelessWidget {
     final labelStyle = Theme.of(context).textTheme.labelSmall;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: filled ? AppColors.black : AppColors.white,
-        border: Border.all(color: filled ? AppColors.black : AppColors.gray500),
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        color: filled ? AppColors.navy : AppColors.glassFillStrong,
+        border: Border.all(color: filled ? AppColors.navy : AppColors.gray300),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
         child: Text(
           label,
           style: labelStyle?.copyWith(

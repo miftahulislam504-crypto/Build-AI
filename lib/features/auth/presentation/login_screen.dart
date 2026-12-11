@@ -2,6 +2,7 @@ import 'package:build_ai/core/theme/tokens.dart';
 import 'package:build_ai/core/validation/validators.dart';
 import 'package:build_ai/core/widgets/app_button.dart';
 import 'package:build_ai/core/widgets/app_input.dart';
+import 'package:build_ai/core/widgets/glass_card.dart';
 import 'package:build_ai/core/widgets/inline_notice.dart';
 import 'package:build_ai/features/auth/application/auth_errors.dart';
 import 'package:build_ai/features/auth/application/auth_providers.dart';
@@ -116,97 +117,102 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(AppSpacing.l),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: AutofillGroup(
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      Text('Build AI', style: text.headlineLarge),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        _isSignUp
-                            ? 'Create your account.'
-                            : 'Sign in to manage your AI sales agent.',
-                        style: text.bodyLarge?.copyWith(color: AppColors.gray700),
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
-                      AppButton(
-                        label: 'Continue with Google',
-                        icon: Icons.account_circle_outlined,
-                        style: AppButtonStyle.outlined,
-                        loading: _active == _Action.google,
-                        onPressed: _busy ? null : _google,
-                        expand: true,
-                      ),
-                      const SizedBox(height: AppSpacing.l),
-                      Row(
-                        children: <Widget>[
-                          const Expanded(child: Divider()),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.m),
-                            child: Text('or', style: text.bodySmall),
-                          ),
-                          const Expanded(child: Divider()),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.l),
-                      TextFormField(
-                        controller: _email,
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.next,
-                        autofillHints: const <String>[AutofillHints.email],
-                        autocorrect: false,
-                        enabled: !_busy,
-                        validator: validateEmail,
-                        decoration: appInputDecoration(label: 'Email'),
-                      ),
-                      const SizedBox(height: AppSpacing.m),
-                      TextFormField(
-                        controller: _password,
-                        obscureText: _obscure,
-                        textInputAction: TextInputAction.done,
-                        autofillHints: <String>[
-                          _isSignUp ? AutofillHints.newPassword : AutofillHints.password,
-                        ],
-                        enabled: !_busy,
-                        onFieldSubmitted: (_) => _submit(),
-                        validator: (value) => validatePassword(value, isSignUp: _isSignUp),
-                        decoration: appInputDecoration(
-                          label: 'Password',
-                          hint: _isSignUp ? 'At least 8 characters' : null,
-                          suffixIcon: IconButton(
-                            tooltip: _obscure ? 'Show password' : 'Hide password',
-                            icon: Icon(
-                              _obscure
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: GlassCard(
+                radius: AppRadius.xl,
+                strong: true,
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: AutofillGroup(
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Text('Build AI', style: text.headlineLarge),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          _isSignUp
+                              ? 'Create your account.'
+                              : 'Sign in to manage your AI sales agent.',
+                          style: text.bodyLarge?.copyWith(color: AppColors.gray700),
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                        AppButton(
+                          label: 'Continue with Google',
+                          icon: Icons.account_circle_outlined,
+                          style: AppButtonStyle.outlined,
+                          loading: _active == _Action.google,
+                          onPressed: _busy ? null : _google,
+                          expand: true,
+                        ),
+                        const SizedBox(height: AppSpacing.l),
+                        Row(
+                          children: <Widget>[
+                            const Expanded(child: Divider()),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.m),
+                              child: Text('or', style: text.bodySmall),
                             ),
-                            onPressed: () => setState(() => _obscure = !_obscure),
+                            const Expanded(child: Divider()),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.l),
+                        TextFormField(
+                          controller: _email,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          autofillHints: const <String>[AutofillHints.email],
+                          autocorrect: false,
+                          enabled: !_busy,
+                          validator: validateEmail,
+                          decoration: appInputDecoration(label: 'Email'),
+                        ),
+                        const SizedBox(height: AppSpacing.m),
+                        TextFormField(
+                          controller: _password,
+                          obscureText: _obscure,
+                          textInputAction: TextInputAction.done,
+                          autofillHints: <String>[
+                            _isSignUp ? AutofillHints.newPassword : AutofillHints.password,
+                          ],
+                          enabled: !_busy,
+                          onFieldSubmitted: (_) => _submit(),
+                          validator: (value) => validatePassword(value, isSignUp: _isSignUp),
+                          decoration: appInputDecoration(
+                            label: 'Password',
+                            hint: _isSignUp ? 'At least 8 characters' : null,
+                            suffixIcon: IconButton(
+                              tooltip: _obscure ? 'Show password' : 'Hide password',
+                              icon: Icon(
+                                _obscure
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                              onPressed: () => setState(() => _obscure = !_obscure),
+                            ),
                           ),
                         ),
-                      ),
-                      if (hasNotice) ...<Widget>[
-                        const SizedBox(height: AppSpacing.m),
-                        InlineNotice(kind: _noticeKind!, text: _noticeText!),
+                        if (hasNotice) ...<Widget>[
+                          const SizedBox(height: AppSpacing.m),
+                          InlineNotice(kind: _noticeKind!, text: _noticeText!),
+                        ],
+                        const SizedBox(height: AppSpacing.l),
+                        AppButton(
+                          label: _isSignUp ? 'Create account' : 'Sign in',
+                          loading: _active == _Action.email,
+                          onPressed: _busy ? null : _submit,
+                          expand: true,
+                        ),
+                        const SizedBox(height: AppSpacing.s),
+                        AppButton(
+                          label: _isSignUp
+                              ? 'Already have an account? Sign in'
+                              : 'New here? Create an account',
+                          style: AppButtonStyle.text,
+                          onPressed: _busy ? null : _toggleMode,
+                        ),
                       ],
-                      const SizedBox(height: AppSpacing.l),
-                      AppButton(
-                        label: _isSignUp ? 'Create account' : 'Sign in',
-                        loading: _active == _Action.email,
-                        onPressed: _busy ? null : _submit,
-                        expand: true,
-                      ),
-                      const SizedBox(height: AppSpacing.s),
-                      AppButton(
-                        label: _isSignUp
-                            ? 'Already have an account? Sign in'
-                            : 'New here? Create an account',
-                        style: AppButtonStyle.text,
-                        onPressed: _busy ? null : _toggleMode,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),

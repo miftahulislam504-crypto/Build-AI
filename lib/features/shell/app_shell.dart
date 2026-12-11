@@ -1,12 +1,13 @@
 import 'package:build_ai/core/theme/tokens.dart';
 import 'package:build_ai/features/auth/application/auth_providers.dart';
 import 'package:build_ai/features/shell/app_bottom_nav.dart';
-import 'package:build_ai/features/shell/app_sidebar.dart';
+import 'package:build_ai/features/shell/app_dock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// Bottom navigation on phones, a right-hand sidebar on wide screens (Web, tablets).
+/// A floating glass bar at the bottom on phones, a floating glass dock at the top on wide screens
+/// (Web, tablets).
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.navigationShell});
 
@@ -27,15 +28,16 @@ class AppShell extends ConsumerWidget {
 
     if (isWide) {
       return Scaffold(
-        body: Row(
+        body: Column(
           children: <Widget>[
-            Expanded(child: navigationShell),
-            const VerticalDivider(width: 1),
-            AppSidebar(
+            AppDock(
               currentIndex: navigationShell.currentIndex,
               onSelect: _select,
+              onPlans: () => context.go('/more/billing'),
+              onAccount: () => context.go('/more/settings'),
               email: email,
             ),
+            Expanded(child: navigationShell),
           ],
         ),
       );
