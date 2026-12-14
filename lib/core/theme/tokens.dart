@@ -27,16 +27,28 @@ class AppColors {
   static const Color gray700 = Color(0xFF2E3D63);
 
   /// The deep blue used for text, filled buttons and the selected state.
-  static const Color navy = Color(0xFF0A1F5C);
+  static const Color navy = Color(0xFF0F2B63);
 
   /// Legacy name for [navy]. Kept so older screens do not change.
   static const Color black = navy;
 
   /// Brighter blue for highlights, gradients and focus.
-  static const Color blue = Color(0xFF1F4FD8);
+  static const Color blue = Color(0xFF2F6BEB);
+
+  /// Slightly lighter blue for the end of brand gradients.
+  static const Color blueSoft = Color(0xFF3774EE);
+
+  /// Pressed and hover state of filled buttons.
+  static const Color blueDeep = Color(0xFF2558D0);
+
+  /// Pale blue for selected pills, chips and tinted cards.
+  static const Color ice = Color(0xFFD9E8FF);
+
+  /// Whisper of blue, one step above white.
+  static const Color mist = Color(0xFFEEF5FF);
 
   /// Light blue used for the soft glow behind the glass.
-  static const Color sky = Color(0xFF8DB4FF);
+  static const Color sky = Color(0xFFA9CBFF);
 
   /// Every solid colour the app may use. A test checks that each one is opaque
   /// and that the text pairs are readable.
@@ -50,14 +62,18 @@ class AppColors {
     gray700,
     navy,
     blue,
+    blueSoft,
+    blueDeep,
+    ice,
+    mist,
     sky,
   ];
 
   /// Frosted glass: a white veil over whatever is behind it.
-  static Color get glassFill => white.withValues(alpha: 0.66);
-  static Color get glassFillStrong => white.withValues(alpha: 0.82);
+  static Color get glassFill => white.withValues(alpha: 0.58);
+  static Color get glassFillStrong => white.withValues(alpha: 0.78);
   static Color get glassBorder => white.withValues(alpha: 0.9);
-  static Color get glassShadow => navy.withValues(alpha: 0.10);
+  static Color get glassShadow => blue.withValues(alpha: 0.10);
 }
 
 class AppSpacing {

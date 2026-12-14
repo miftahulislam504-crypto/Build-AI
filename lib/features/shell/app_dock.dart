@@ -74,7 +74,13 @@ class AppDock extends StatelessWidget {
 const LinearGradient _blueGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: <Color>[AppColors.navy, AppColors.blue],
+  colors: <Color>[AppColors.blue, AppColors.blueSoft],
+);
+
+const LinearGradient _pillGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: <Color>[AppColors.ice, AppColors.sky],
 );
 
 class _Brand extends StatelessWidget {
@@ -144,11 +150,11 @@ class _DockPill extends StatelessWidget {
               height: _height,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: _blueGradient,
+                  gradient: _pillGradient,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                   boxShadow: <BoxShadow>[
                     BoxShadow(
-                      color: AppColors.blue.withValues(alpha: 0.35),
+                      color: AppColors.blue.withValues(alpha: 0.20),
                       blurRadius: 16,
                       offset: const Offset(0, 6),
                     ),
@@ -201,7 +207,7 @@ class _DockItem extends StatelessWidget {
         onTap: onTap,
         customBorder: const StadiumBorder(),
         child: TweenAnimationBuilder<Color?>(
-          tween: ColorTween(end: selected ? AppColors.white : AppColors.navy),
+          tween: ColorTween(end: selected ? AppColors.navy : AppColors.gray700),
           duration: AppMotion.smooth,
           curve: AppMotion.curve,
           builder: (context, color, _) {

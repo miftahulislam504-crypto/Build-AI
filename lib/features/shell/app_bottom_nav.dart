@@ -48,12 +48,12 @@ class AppBottomNav extends StatelessWidget {
                           gradient: const LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
-                            colors: <Color>[AppColors.navy, AppColors.blue],
+                            colors: <Color>[AppColors.ice, AppColors.sky],
                           ),
                           borderRadius: BorderRadius.circular(AppRadius.lg),
                           boxShadow: <BoxShadow>[
                             BoxShadow(
-                              color: AppColors.blue.withValues(alpha: 0.30),
+                              color: AppColors.blue.withValues(alpha: 0.18),
                               blurRadius: 14,
                               offset: const Offset(0, 5),
                             ),
@@ -110,7 +110,7 @@ class _NavItem extends StatelessWidget {
         highlightShape: BoxShape.rectangle,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         child: TweenAnimationBuilder<Color?>(
-          tween: ColorTween(end: selected ? AppColors.white : AppColors.gray500),
+          tween: ColorTween(end: selected ? AppColors.navy : AppColors.gray500),
           duration: AppMotion.smooth,
           curve: AppMotion.curve,
           builder: (context, color, _) {

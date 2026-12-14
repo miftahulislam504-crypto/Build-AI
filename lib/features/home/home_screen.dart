@@ -67,27 +67,14 @@ class HomeScreen extends ConsumerWidget {
       subtitle: "Today's summary",
       children: <Widget>[
         PlanBanner(status: planStatus, onTap: () => context.go('/more/billing')),
-        Text('Needs you', style: Theme.of(context).textTheme.titleSmall),
-        const SizedBox(height: AppSpacing.xs),
-        const Divider(),
-        _ActionRow(
-          label: 'Orders to review',
-          count: review,
-          onTap: () => openOrders(OrderFilter.review),
+        _NeedsHero(
+          review: review,
+          pending: pending,
+          questions: openQuestions,
+          onReview: () => openOrders(OrderFilter.review),
+          onPending: () => openOrders(OrderFilter.pending),
+          onQuestions: () => context.go('/inbox'),
         ),
-        const Divider(),
-        _ActionRow(
-          label: 'Pending orders',
-          count: pending,
-          onTap: () => openOrders(OrderFilter.pending),
-        ),
-        const Divider(),
-        _ActionRow(
-          label: 'Questions from your AI agent',
-          count: openQuestions,
-          onTap: () => context.go('/inbox'),
-        ),
-        const Divider(),
         const SizedBox(height: AppSpacing.xl),
         Text('Today', style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: AppSpacing.m),
@@ -108,20 +95,22 @@ class HomeScreen extends ConsumerWidget {
             ],
           ),
           data: (stat) {
-            final tiles = <Widget>[
-              _StatTile(label: 'Sales', value: formatTaka(stat?.sales ?? 0)),
-              _StatTile(label: 'Orders', value: '${stat?.orders ?? 0}'),
-              _StatTile(
-                label: 'AI replies',
-                value: usage?.planLimit == null
-                    ? '${(usage?.planReplies ?? 0) + (usage?.creditReplies ?? 0)}'
-                    : '${usage!.planReplies} of ${usage.planLimit}',
-              ),
-            ];
-            return Wrap(
-              spacing: AppSpacing.m,
-              runSpacing: AppSpacing.m,
-              children: tiles,
+            final replies = usage?.planLimit == null
+                ? '${(usage?.planReplies ?? 0) + (usage?.creditReplies ?? 0)}'
+                : '${usage!.planReplies} of ${usage.planLimit}';
+            return Column(
+              children: <Widget>[
+                _StatTile(label: 'Sales', value: formatTaka(stat?.sales ?? 0), large: true),
+                const SizedBox(height: AppSpacing.m),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Expanded(child: _StatTile(label: 'Orders', value: '${stat?.orders ?? 0}')),
+                    const SizedBox(width: AppSpacing.m),
+                    Expanded(child: _StatTile(label: 'AI replies', value: replies)),
+                  ],
+                ),
+              ],
             );
           },
         ),
@@ -148,8 +137,64 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-class _ActionRow extends StatelessWidget {
-  const _ActionRow({required this.label, required this.count, required this.onTap});
+/// The one thing to look at first: how much is waiting, with a tap-through chip for each kind.
+class _NeedsHero extends StatelessWidget {
+  const _NeedsHero({
+    required this.review,
+    required this.pending,
+    required this.questions,
+    required this.onReview,
+    required this.onPending,
+    required this.onQuestions,
+  });
+
+  final int review;
+  final int pending;
+  final int questions;
+  final VoidCallback onReview;
+  final VoidCallback onPending;
+  final VoidCallback onQuestions;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final total = review + pending + questions;
+    return GlassCard(
+      strong: true,
+      radius: AppRadius.xl,
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: <Color>[
+          AppColors.white.withValues(alpha: 0.92),
+          AppColors.ice.withValues(alpha: 0.78),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text('Needs you', style: text.titleSmall?.copyWith(color: AppColors.gray500)),
+          const SizedBox(height: AppSpacing.xs),
+          Text(total == 0 ? 'Nothing waiting' : '$total waiting', style: text.headlineLarge),
+          const SizedBox(height: AppSpacing.l),
+          Wrap(
+            spacing: AppSpacing.s,
+            runSpacing: AppSpacing.s,
+            children: <Widget>[
+              _NeedChip(label: 'Orders to review', count: review, onTap: onReview),
+              _NeedChip(label: 'Pending orders', count: pending, onTap: onPending),
+              _NeedChip(label: 'AI questions', count: questions, onTap: onQuestions),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NeedChip extends StatelessWidget {
+  const _NeedChip({required this.label, required this.count, required this.onTap});
 
   final String label;
   final int count;
@@ -158,23 +203,36 @@ class _ActionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.m),
-        child: Row(
-          children: <Widget>[
-            Expanded(child: Text(label, style: text.bodyLarge)),
-            Text(
-              '$count',
-              style: text.titleMedium?.copyWith(
-                fontWeight: count > 0 ? FontWeight.w700 : FontWeight.w400,
-                color: count > 0 ? AppColors.black : AppColors.gray500,
+    final active = count > 0;
+    return Material(
+      color: active ? AppColors.white : AppColors.mist,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpacing.l, AppSpacing.s, AppSpacing.s, AppSpacing.s),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(label, style: text.labelLarge),
+              const SizedBox(width: AppSpacing.s),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: 2),
+                decoration: BoxDecoration(
+                  color: active ? AppColors.blue : AppColors.gray200,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Text(
+                  '$count',
+                  style: text.labelMedium?.copyWith(
+                    color: active ? AppColors.white : AppColors.gray700,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.s),
-            const Icon(Icons.chevron_right, size: 20, color: AppColors.gray500),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -182,24 +240,35 @@ class _ActionRow extends StatelessWidget {
 }
 
 class _StatTile extends StatelessWidget {
-  const _StatTile({required this.label, required this.value});
+  const _StatTile({required this.label, required this.value, this.large = false});
 
   final String label;
   final String value;
+  final bool large;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 160),
-      child: GlassCard(
-        padding: const EdgeInsets.all(AppSpacing.l),
+    return GlassCard(
+      padding: EdgeInsets.all(large ? AppSpacing.xl : AppSpacing.l),
+      gradient: large
+          ? LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: <Color>[
+                AppColors.ice.withValues(alpha: 0.90),
+                AppColors.sky.withValues(alpha: 0.50),
+              ],
+            )
+          : null,
+      child: SizedBox(
+        width: double.infinity,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(label, style: text.bodySmall),
+            Text(label, style: text.bodySmall?.copyWith(color: AppColors.gray700)),
             const SizedBox(height: AppSpacing.xs),
-            Text(value, style: text.titleLarge),
+            Text(value, style: large ? text.displaySmall : text.titleLarge),
           ],
         ),
       ),

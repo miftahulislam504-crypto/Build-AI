@@ -18,14 +18,20 @@ class AppBackdrop extends StatelessWidget {
           const _Glow(
             alignment: Alignment(-1.1, -1.05),
             color: AppColors.sky,
-            opacity: 0.38,
-            radius: 1.1,
+            opacity: 0.45,
+            radius: 1.15,
           ),
           const _Glow(
             alignment: Alignment(1.15, 0.9),
             color: AppColors.blue,
-            opacity: 0.16,
+            opacity: 0.09,
             radius: 1.0,
+          ),
+          const _Glow(
+            alignment: Alignment(0.95, -0.95),
+            color: AppColors.ice,
+            opacity: 0.95,
+            radius: 0.9,
           ),
           child,
         ],

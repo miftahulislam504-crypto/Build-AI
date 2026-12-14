@@ -63,9 +63,9 @@ class AppTheme {
       backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
         if (states.contains(WidgetState.disabled)) return AppColors.gray200;
         if (states.contains(WidgetState.hovered) || states.contains(WidgetState.pressed)) {
-          return AppColors.blue;
+          return AppColors.blueDeep;
         }
-        return AppColors.navy;
+        return AppColors.blue;
       }),
       foregroundColor: WidgetStateProperty.resolveWith<Color?>(
         (states) => states.contains(WidgetState.disabled) ? AppColors.gray500 : AppColors.white,

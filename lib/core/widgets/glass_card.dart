@@ -37,8 +37,8 @@ class GlassCard extends StatelessWidget {
         boxShadow: <BoxShadow>[
           BoxShadow(
             color: AppColors.glassShadow,
-            blurRadius: 28,
-            offset: const Offset(0, 10),
+            blurRadius: 32,
+            offset: const Offset(0, 12),
           ),
         ],
       ),
@@ -48,8 +48,15 @@ class GlassCard extends StatelessWidget {
           filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: gradient == null ? (strong ? AppColors.glassFillStrong : AppColors.glassFill) : null,
-              gradient: gradient,
+              gradient: gradient ??
+                  LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: <Color>[
+                      AppColors.white.withValues(alpha: strong ? 0.88 : 0.72),
+                      AppColors.white.withValues(alpha: strong ? 0.60 : 0.42),
+                    ],
+                  ),
               borderRadius: shape,
               border: Border.all(color: AppColors.glassBorder),
             ),

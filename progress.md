@@ -1,6 +1,6 @@
 # Build AI - Progress
 
-Last updated: 11 Dec 2026
+Last updated: 14 Dec 2026
 
 Stack (decided): Flutter (Android + Web), Supabase (Auth, Postgres + pgvector, Storage, Edge Functions, Realtime),
 GitHub Actions for builds, Vercel for the web app. LLM: Gemini. Email alerts via Resend. No Firebase anywhere.
@@ -23,6 +23,16 @@ GitHub Actions for builds, Vercel for the web app. LLM: Gemini. Email alerts via
 | 11 | Billing and Launch | **Code written, never run**: not against a database, bKash, Supabase, Vercel, Google Play or Flutter (the Dart and the billing page were written without a compiler or browser). TypeScript tests pass (703 in all, 46 new). The SQL is untested and the bKash message format comes from public examples: see `docs/phases/PHASE-11.md`. **No in-app account deletion yet (Google Play requires it).** |
 
 Rule: at the end of every phase the whole project is delivered as one ZIP, and this file is updated.
+
+## Lighter blue pass (14 Dec 2026)
+
+Asked for: the app still felt plain on Android and desktop; wanted lighter blue on clean white, more glass, a less ordinary layout.
+Written, **not compiled or run** (no Flutter SDK here).
+
+- Palette lightened in `tokens.dart`: `blue` is now `2F6BEB` (white text still 4.7:1), `navy` softened to `0F2B63`; new `ice`, `mist`, `blueSoft`, `blueDeep`; `sky` paler. Filled buttons are now `blue`, deeper on hover.
+- `GlassCard` has a soft top-left sheen; `AppBackdrop` has a third pale glow and lighter blue.
+- Navigation highlight (dock and bottom bar) is a pale ice-blue glass pill with navy labels, no longer a dark pill.
+- Home: one hero glass card ("Needs you" total with a tap-through chip per kind) and a bento row of stats instead of divider rows.
 
 ## UI redesign and a way to buy a plan (11 Dec 2026)
 
