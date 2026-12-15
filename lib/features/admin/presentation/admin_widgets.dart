@@ -4,6 +4,7 @@ import 'package:build_ai/core/widgets/app_button.dart';
 import 'package:build_ai/core/widgets/app_input.dart';
 import 'package:build_ai/core/widgets/inline_notice.dart';
 import 'package:build_ai/features/admin/domain/admin.dart';
+import 'package:build_ai/core/widgets/glass_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -69,18 +70,17 @@ class AdminCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final card = Container(
-      width: double.infinity,
+    final card = GlassCard(
+      radius: AppRadius.lg,
       padding: const EdgeInsets.all(AppSpacing.l),
-      decoration: BoxDecoration(
-        border: Border.all(color: AppColors.gray200),
-        borderRadius: BorderRadius.circular(AppRadius.md),
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
     );
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.m),
-      child: onTap == null ? card : InkWell(borderRadius: BorderRadius.circular(AppRadius.md), onTap: onTap, child: card),
+      child: onTap == null ? card : InkWell(borderRadius: BorderRadius.circular(AppRadius.lg), onTap: onTap, child: card),
     );
   }
 }

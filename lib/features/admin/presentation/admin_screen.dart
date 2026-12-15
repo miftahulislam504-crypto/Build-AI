@@ -4,6 +4,7 @@ import 'package:build_ai/core/widgets/screen_scaffold.dart';
 import 'package:build_ai/core/widgets/status_badge.dart';
 import 'package:build_ai/features/admin/application/admin_providers.dart';
 import 'package:build_ai/features/admin/presentation/admin_widgets.dart';
+import 'package:build_ai/core/widgets/glass_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -45,13 +46,20 @@ class _AdminHome extends ConsumerWidget {
     final overview = ref.watch(adminOverviewProvider);
     final counts = overview.valueOrNull;
 
-    Widget row(String title, String subtitle, String path, {int? waiting}) {
+    Widget row(IconData icon, String title, String subtitle, String path, {int? waiting}) {
       return InkWell(
         onTap: () => context.go(path),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.l),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.m),
           child: Row(
             children: <Widget>[
+              Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(color: AppColors.ice, shape: BoxShape.circle),
+                child: Icon(icon, size: 20, color: AppColors.blue),
+              ),
+              const SizedBox(width: AppSpacing.m),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,18 +97,24 @@ class _AdminHome extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.m),
         ],
-        const Divider(),
-        row('Payments', 'bKash payments to check and approve', '/more/admin/payments', waiting: counts?.pendingPayments),
-        const Divider(),
-        row('Shops', 'Find a shop, give a plan, change extra messages', '/more/admin/shops'),
-        const Divider(),
-        row('Plans and payment settings', 'Prices, limits, packs, the bKash number', '/more/admin/plans'),
-        const Divider(),
-        row('Fraud reports', 'Reports about wrong records, clear a number', '/more/admin/reports', waiting: counts?.openAppeals),
-        const Divider(),
-        row('AI trace', 'What the AI did: tools, checks, tokens (no messages)', '/more/admin/trace'),
-        const Divider(),
-        row('Config', 'Season dates, ad benchmarks, Ads Manager notes', '/more/admin/config'),
+        GlassCard(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l, vertical: AppSpacing.xs),
+          child: Column(
+            children: <Widget>[
+              row(Icons.payments_outlined, 'Payments', 'bKash payments to check and approve', '/more/admin/payments', waiting: counts?.pendingPayments),
+              const Divider(),
+              row(Icons.storefront_outlined, 'Shops', 'Find a shop, give a plan, change extra messages', '/more/admin/shops'),
+              const Divider(),
+              row(Icons.tune, 'Plans and payment settings', 'Prices, limits, packs, the bKash number', '/more/admin/plans'),
+              const Divider(),
+              row(Icons.flag_outlined, 'Fraud reports', 'Reports about wrong records, clear a number', '/more/admin/reports', waiting: counts?.openAppeals),
+              const Divider(),
+              row(Icons.timeline, 'AI trace', 'What the AI did: tools, checks, tokens (no messages)', '/more/admin/trace'),
+              const Divider(),
+              row(Icons.settings_suggest_outlined, 'Config', 'Season dates, ad benchmarks, Ads Manager notes', '/more/admin/config'),
+            ],
+          ),
+        ),
       ],
     );
   }

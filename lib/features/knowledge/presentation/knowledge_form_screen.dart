@@ -155,6 +155,7 @@ class _KnowledgeFormScreenState extends ConsumerState<KnowledgeFormScreen> {
 
     return ScreenScaffold(
       title: isEdit ? 'Edit entry' : 'Add entry',
+      card: true,
       onBack: () => context.go('/inventory'),
       backLabel: 'Inventory',
       children: <Widget>[

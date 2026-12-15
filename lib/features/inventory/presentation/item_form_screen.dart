@@ -376,6 +376,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
 
     return ScreenScaffold(
       title: isEdit ? 'Edit item' : 'Add item',
+      card: true,
       onBack: () => context.go('/inventory'),
       backLabel: 'Inventory',
       children: <Widget>[

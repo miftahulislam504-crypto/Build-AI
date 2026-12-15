@@ -168,6 +168,7 @@ class _ManualOrderScreenState extends ConsumerState<ManualOrderScreen> {
     return ScreenScaffold(
       title: 'New order',
       subtitle: 'Add an order you took outside your AI agent',
+      card: true,
       onBack: _back,
       backLabel: 'Orders',
       children: <Widget>[

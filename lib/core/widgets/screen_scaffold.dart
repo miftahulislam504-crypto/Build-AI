@@ -12,6 +12,7 @@ class ScreenScaffold extends StatelessWidget {
     this.onBack,
     this.backLabel = 'Back',
     this.children = const <Widget>[],
+    this.card = false,
   });
 
   final String title;
@@ -19,6 +20,9 @@ class ScreenScaffold extends StatelessWidget {
   final VoidCallback? onBack;
   final String backLabel;
   final List<Widget> children;
+
+  /// Puts all the children in one white card. For long forms.
+  final bool card;
 
   @override
   Widget build(BuildContext context) {
@@ -90,7 +94,13 @@ class ScreenScaffold extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: AppSpacing.xl),
-              ..._grouped(children),
+              if (card)
+                GlassCard(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+                )
+              else
+                ..._grouped(children),
             ],
           ),
         ),

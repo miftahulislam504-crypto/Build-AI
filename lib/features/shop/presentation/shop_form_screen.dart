@@ -265,6 +265,7 @@ class _ShopFormScreenState extends ConsumerState<ShopFormScreen> {
 
     final page = ScreenScaffold(
       title: widget.editing ? 'Edit shop profile' : 'Set up your shop',
+      card: true,
       subtitle: widget.editing ? null : 'A few details so your AI agent can start. You can change them later.',
       onBack: widget.editing ? () => context.go('/more/settings') : null,
       backLabel: 'Settings',

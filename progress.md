@@ -64,6 +64,14 @@ Written, **not compiled or run** (no Flutter SDK here).
 - Wide screens: no sidebar. `AppTopBar` has the brand, a floating pill with Home, Inbox, Orders and Inventory (the open one grows to show its name), search, alerts bell, plan button and account. `AppIconRail` on the left holds the More options as icons only (tooltip with the name; the top icon opens the More screen).
 - `app_sidebar.dart` and `app_dock.dart` are no longer used by the shell and can be deleted.
 
+## Admin and forms (15 Dec 2026, third)
+
+Written, **not compiled or run** (no Flutter SDK here).
+
+- `ScreenScaffold(card: true)` puts a whole form in one white card. Used on item form, shop form, knowledge form, manual order and order edit.
+- Admin home is one white card of icon rows; `AdminCard` is now a white glass card, so every admin list picks it up.
+- Home has no dark plan banner. The plan option is the `UpgradeCard` (sidebar on wide screens, bottom of Home on phones). `PlanBanner` stays in the code, unused.
+
 ## UI redesign and a way to buy a plan (11 Dec 2026)
 
 Asked for: the app was plain black and white (and the white looked washed out), the wide layout had a basic sidebar, and

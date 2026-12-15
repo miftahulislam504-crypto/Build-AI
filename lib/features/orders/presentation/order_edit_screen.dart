@@ -135,6 +135,7 @@ class _OrderEditScreenState extends ConsumerState<OrderEditScreen> {
         if (OrderStatus.isFinal(order.status)) {
           return ScreenScaffold(
             title: 'Edit order',
+            card: true,
             onBack: _back,
             backLabel: 'Order',
             children: const <Widget>[
