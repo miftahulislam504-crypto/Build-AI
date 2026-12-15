@@ -56,6 +56,14 @@ Written, **not compiled or run** (no Flutter SDK here).
 - Billing: the plan card is pale blue with navy text; step numbers are solid blue.
 - Not redone yet: the Admin screens and the long forms keep their old structure (they get the new colours and cards only through shared widgets).
 
+## Wide-screen navigation and plan banner (15 Dec 2026, third)
+
+Written, **not compiled or run** (no Flutter SDK here).
+
+- Home no longer shows the dark `PlanBanner` ("Choose a plan to switch on your AI agent"). The plan option is the `UpgradeCard` (phones, bottom of Home) and a plan button in the wide-screen top bar. `plan_banner.dart` is now unused.
+- Wide screens: no sidebar. `AppTopBar` has the brand, a floating pill with Home, Inbox, Orders and Inventory (the open one grows to show its name), search, alerts bell, plan button and account. `AppIconRail` on the left holds the More options as icons only (tooltip with the name; the top icon opens the More screen).
+- `app_sidebar.dart` and `app_dock.dart` are no longer used by the shell and can be deleted.
+
 ## UI redesign and a way to buy a plan (11 Dec 2026)
 
 Asked for: the app was plain black and white (and the white looked washed out), the wide layout had a basic sidebar, and

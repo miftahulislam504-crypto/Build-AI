@@ -11,7 +11,6 @@ import 'package:build_ai/features/ai/application/ai_providers.dart';
 import 'package:build_ai/features/analytics/application/analytics_providers.dart';
 import 'package:build_ai/features/analytics/domain/analytics.dart';
 import 'package:build_ai/features/billing/domain/plan_status.dart';
-import 'package:build_ai/features/billing/presentation/plan_banner.dart';
 import 'package:build_ai/features/billing/presentation/upgrade_card.dart';
 import 'package:build_ai/features/orders/application/order_providers.dart';
 import 'package:build_ai/features/orders/domain/order.dart';
@@ -81,7 +80,6 @@ class HomeScreen extends ConsumerWidget {
       title: 'Dashboard',
       subtitle: 'Your shop at a glance',
       children: <Widget>[
-        PlanBanner(status: planStatus, onTap: () => context.go('/more/billing')),
         LayoutBuilder(
           builder: (context, box) {
             final cols = box.maxWidth >= 760 ? 4 : 2;
