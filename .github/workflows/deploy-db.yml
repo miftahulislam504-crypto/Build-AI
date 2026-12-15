@@ -1,8 +1,17 @@
 name: Deploy database
 
 # Applies the SQL files in supabase/migrations to your Supabase project.
+# Runs by itself when a push to main adds or changes a migration. It can also be run by hand.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**"]
+
+# One Supabase deploy at a time (database and functions share this line), none is cancelled.
+concurrency:
+  group: supabase-deploy
+  cancel-in-progress: false
 
 jobs:
   migrate:

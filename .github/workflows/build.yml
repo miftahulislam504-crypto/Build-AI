@@ -1,5 +1,8 @@
 name: Build
 
+# Runs by itself on every push to main (APK + web build, and the web build goes to Vercel when it
+# compiles), and on version tags. Pushes that only change notes (.md files) do not start a build.
+# It can still be run by hand: tick "Deploy" to also publish that run's web build.
 on:
   workflow_dispatch:
     inputs:
@@ -8,7 +11,14 @@ on:
         type: boolean
         default: false
   push:
+    branches: [main]
     tags: ["v*"]
+    paths-ignore: ["**.md"]
+
+# A newer push replaces a build that is still running for the same branch.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -113,7 +123,7 @@ jobs:
 
       # The Flutter build happens here, not on Vercel. Vercel only receives the finished files.
       - name: Deploy to Vercel
-        if: ${{ inputs.deploy_web || startsWith(github.ref, 'refs/tags/') }}
+        if: ${{ github.event_name == 'push' || inputs.deploy_web }}
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}

@@ -14,8 +14,17 @@ name: Deploy functions
 # it uses the chat model with high thinking)
 # and the optional billing settings (BILLING_WEBHOOK_SECRET: the secret of the bKash message receiver; BILLING_URL:
 # the billing page address in emails, default is APP_URL plus /billing.html).
+# Runs by itself when a push to main changes a function (or supabase/config.toml). It can also be run by hand.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["supabase/functions/**", "supabase/config.toml"]
+
+# One Supabase deploy at a time (database and functions share this line), none is cancelled.
+concurrency:
+  group: supabase-deploy
+  cancel-in-progress: false
 
 jobs:
   deploy:
