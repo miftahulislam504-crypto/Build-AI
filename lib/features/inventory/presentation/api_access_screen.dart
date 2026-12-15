@@ -10,6 +10,7 @@ import 'package:build_ai/core/widgets/status_badge.dart';
 import 'package:build_ai/features/inventory/application/inventory_providers.dart';
 import 'package:build_ai/features/inventory/domain/api_key.dart';
 import 'package:build_ai/features/shop/application/shop_providers.dart';
+import 'package:build_ai/core/widgets/glass_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -172,14 +173,17 @@ class _ApiAccessScreenState extends ConsumerState<ApiAccessScreen> {
             if (list.isEmpty) {
               return Text('No keys yet.', style: text.bodyMedium);
             }
-            return Column(
-              children: <Widget>[
-                for (var i = 0; i < list.length; i++) ...<Widget>[
-                  if (i > 0) const Divider(),
-                  _KeyRow(info: list[i], onRevoke: () => _revoke(list[i])),
-                ],
-              ],
-            );
+            return GlassCard(
+  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l, vertical: AppSpacing.xs),
+  child: Column(
+    children: <Widget>[
+      for (var i = 0; i < list.length; i++) ...<Widget>[
+        if (i > 0) const Divider(),
+        _KeyRow(info: list[i], onRevoke: () => _revoke(list[i])),
+      ],
+    ],
+  ),
+);
           },
         ),
       ],

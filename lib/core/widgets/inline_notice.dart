@@ -28,8 +28,11 @@ class InlineNotice extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(AppSpacing.m),
         decoration: BoxDecoration(
-          color: isError ? AppColors.gray100 : AppColors.glassFillStrong,
-          border: Border.all(color: isError ? AppColors.navy : AppColors.gray300),
+          color: isError ? AppColors.mist : AppColors.ice,
+          border: Border.all(
+            color: isError ? AppColors.blueDeep : AppColors.sky,
+            width: isError ? 1.5 : 1,
+          ),
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         child: Row(

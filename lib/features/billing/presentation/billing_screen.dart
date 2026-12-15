@@ -111,7 +111,7 @@ class _PlanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final soft = AppColors.white.withValues(alpha: 0.82);
+    const soft = AppColors.gray700;
 
     return GlassCard(
       radius: AppRadius.xl,
@@ -119,7 +119,7 @@ class _PlanCard extends StatelessWidget {
       gradient: const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: <Color>[AppColors.navy, AppColors.blue],
+        colors: <Color>[AppColors.ice, AppColors.mist],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -128,14 +128,14 @@ class _PlanCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
           Text(
             status.planName ?? 'No plan yet',
-            style: text.headlineMedium?.copyWith(color: AppColors.white, fontWeight: FontWeight.w700),
+            style: text.headlineMedium?.copyWith(color: AppColors.navy, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(status.summary, style: text.bodyMedium?.copyWith(color: soft)),
           const SizedBox(height: AppSpacing.l),
-          Container(height: 1, color: AppColors.white.withValues(alpha: 0.25)),
+          Container(height: 1, color: AppColors.sky),
           const SizedBox(height: AppSpacing.l),
-          Text(usageLine, style: text.bodyMedium?.copyWith(color: AppColors.white)),
+          Text(usageLine, style: text.bodyMedium?.copyWith(color: AppColors.navy)),
         ],
       ),
     );
@@ -161,14 +161,7 @@ class _Step extends StatelessWidget {
             width: 28,
             height: 28,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: <Color>[AppColors.navy, AppColors.blue],
-              ),
-            ),
+            decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.blue),
             child: Text(
               '$number',
               style: Theme.of(context).textTheme.labelMedium?.copyWith(color: AppColors.white),

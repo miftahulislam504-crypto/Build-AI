@@ -13,6 +13,7 @@ import 'package:build_ai/features/inventory/application/inventory_providers.dart
 import 'package:build_ai/features/inventory/domain/item.dart';
 import 'package:build_ai/features/knowledge/domain/knowledge_entry.dart';
 import 'package:build_ai/features/shop/application/shop_providers.dart';
+import 'package:build_ai/core/widgets/glass_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -165,14 +166,17 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
               onAction: () => context.go('/inventory/new'),
             );
           }
-          return Column(
-            children: <Widget>[
-              for (var i = 0; i < list.length; i++) ...<Widget>[
-                if (i > 0) const Divider(),
-                _ItemTile(item: list[i]),
-              ],
-            ],
-          );
+          return GlassCard(
+  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l, vertical: AppSpacing.xs),
+  child: Column(
+    children: <Widget>[
+      for (var i = 0; i < list.length; i++) ...<Widget>[
+        if (i > 0) const Divider(),
+        _ItemTile(item: list[i]),
+      ],
+    ],
+  ),
+);
         },
       ),
     ];
@@ -221,14 +225,17 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
               onAction: () => context.go('/inventory/knowledge/new'),
             );
           }
-          return Column(
-            children: <Widget>[
-              for (var i = 0; i < list.length; i++) ...<Widget>[
-                if (i > 0) const Divider(),
-                _KnowledgeTile(entry: list[i]),
-              ],
-            ],
-          );
+          return GlassCard(
+  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l, vertical: AppSpacing.xs),
+  child: Column(
+    children: <Widget>[
+      for (var i = 0; i < list.length; i++) ...<Widget>[
+        if (i > 0) const Divider(),
+        _KnowledgeTile(entry: list[i]),
+      ],
+    ],
+  ),
+);
         },
       ),
     ];

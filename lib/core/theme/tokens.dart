@@ -33,7 +33,7 @@ class AppColors {
   static const Color black = navy;
 
   /// Brighter blue for highlights, gradients and focus.
-  static const Color blue = Color(0xFF2F6BEB);
+  static const Color blue = Color(0xFF1F6BE8);
 
   /// Slightly lighter blue for the end of brand gradients.
   static const Color blueSoft = Color(0xFF3774EE);
@@ -43,6 +43,13 @@ class AppColors {
 
   /// Pale blue for selected pills, chips and tinted cards.
   static const Color ice = Color(0xFFD9E8FF);
+
+  /// Accents for charts and status icons. Not part of the blue palette.
+  static const Color green = Color(0xFF1FA97A);
+  static const Color greenDeep = Color(0xFF0B7A52);
+  static const Color purple = Color(0xFF7A5AF8);
+  static const Color red = Color(0xFFE5484D);
+  static const Color redDeep = Color(0xFFB42318);
 
   /// Whisper of blue, one step above white.
   static const Color mist = Color(0xFFEEF5FF);
@@ -72,7 +79,7 @@ class AppColors {
   /// Frosted glass: a white veil over whatever is behind it.
   static Color get glassFill => white.withValues(alpha: 0.58);
   static Color get glassFillStrong => white.withValues(alpha: 0.78);
-  static Color get glassBorder => white.withValues(alpha: 0.9);
+  static Color get glassBorder => ice.withValues(alpha: 0.9);
   static Color get glassShadow => blue.withValues(alpha: 0.10);
 }
 
@@ -115,7 +122,8 @@ class AppLayout {
 
   /// From this width the shell switches from the bottom bar to the floating top dock.
   static const double wideBreakpoint = 900;
-  static const double maxContentWidth = 880;
+  static const double maxContentWidth = 1100;
+  static const double sidebarWidth = 252;
 
   /// Width of one item in the top dock, and the width below which the narrower one is used.
   static const double dockItemWidth = 112;

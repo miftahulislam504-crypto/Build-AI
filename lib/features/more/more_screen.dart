@@ -61,7 +61,7 @@ class _MoreTile extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: AppColors.gray100,
+              color: AppColors.ice,
               borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             child: Icon(destination.icon, size: 22, color: AppColors.blue),

@@ -32,7 +32,29 @@ Written, **not compiled or run** (no Flutter SDK here).
 - Palette lightened in `tokens.dart`: `blue` is now `2F6BEB` (white text still 4.7:1), `navy` softened to `0F2B63`; new `ice`, `mist`, `blueSoft`, `blueDeep`; `sky` paler. Filled buttons are now `blue`, deeper on hover.
 - `GlassCard` has a soft top-left sheen; `AppBackdrop` has a third pale glow and lighter blue.
 - Navigation highlight (dock and bottom bar) is a pale ice-blue glass pill with navy labels, no longer a dark pill.
+- Shared pieces restyled so every screen inherits the look: `ScreenScaffold` (pill back button, blue accent bar over the title), `StatusBadge`, `InlineNotice`, `ChoiceGroup` (pale blue selected state), `AppInput` (soft blue borders), dividers, list tile icons, More tiles.
 - Home: one hero glass card ("Needs you" total with a tap-through chip per kind) and a bento row of stats instead of divider rows.
+
+## Dashboard look from the reference screenshot (15 Dec 2026)
+
+Reference: white cards on a pale blue page, bright blue accents, left sidebar, KPI cards with trend lines, a sales chart, recent list.
+Written, **not compiled or run** (no Flutter SDK here).
+
+- `blue` is now `1F6BE8` (white text 4.85:1). Added accents `green`, `purple`, `red` (+ deep text versions) for icon tiles and trends; they are not in the blue palette list.
+- `GlassCard` is now nearly solid white with a pale blue border; backdrop glow reduced. Content width is 1100 on wide screens.
+- Wide screens: left glass sidebar (`app_sidebar.dart`, rewritten) replaces the top dock. `AppShell` uses it. `app_dock.dart` is no longer used by the shell.
+- Home is a dashboard: four KPI cards with 7-day trend lines (new `homeWeekProvider`), a sales chart drawn with `CustomPaint`, the "Needs you" card, and the 5 most recent orders. The trend percentage compares the last 3 days with the 3 before.
+
+## Whole-site pass and plan card (15 Dec 2026, second)
+
+Written, **not compiled or run** (no Flutter SDK here).
+
+- New `UpgradeCard` (billing/presentation): sparkle, title, one line, solid blue button, worded for the plan state (choose, renew, ending soon, upgrade). Used in the sidebar and at the bottom of Home on phones. It opens the in-app billing screen only: no price and no store link (store payment rules, docs/RELEASE.md).
+- Wide screens get a top bar (`app_top_bar.dart`): search (opens Orders with the text), a bell with the "needs you" count, and the account with the plan name.
+- `ScreenScaffold` now turns any run of `KeyValueRow` and `Divider` into one white card, so Settings, order detail, customer detail, courier and similar screens match without separate rewrites.
+- Orders, Customers, Inventory, API access and the customer's order list sit inside white cards; order rows have an icon, customer rows an initial.
+- Billing: the plan card is pale blue with navy text; step numbers are solid blue.
+- Not redone yet: the Admin screens and the long forms keep their old structure (they get the new colours and cards only through shared widgets).
 
 ## UI redesign and a way to buy a plan (11 Dec 2026)
 

@@ -1,7 +1,7 @@
 import 'package:build_ai/core/theme/tokens.dart';
 import 'package:flutter/material.dart';
 
-/// Pick one option. The chosen one is filled black, the others are outlined.
+/// Pick one option. The chosen one is filled pale blue with a blue outline, the others are outlined.
 class ChoiceGroup<T> extends StatelessWidget {
   const ChoiceGroup({
     super.key,
@@ -87,10 +87,13 @@ class _ChoiceChip extends StatelessWidget {
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? AppColors.black : AppColors.white,
+        color: selected ? AppColors.ice : AppColors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
-          side: BorderSide(color: selected ? AppColors.black : AppColors.gray300),
+          side: BorderSide(
+            color: selected ? AppColors.blue : AppColors.sky,
+            width: selected ? 1.5 : 1,
+          ),
         ),
         child: InkWell(
           onTap: onTap,
@@ -99,7 +102,7 @@ class _ChoiceChip extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Text(
               label,
-              style: style?.copyWith(color: selected ? AppColors.white : AppColors.black),
+              style: style?.copyWith(color: AppColors.black),
             ),
           ),
         ),

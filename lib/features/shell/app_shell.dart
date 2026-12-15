@@ -1,13 +1,19 @@
 import 'package:build_ai/core/theme/tokens.dart';
+import 'package:build_ai/features/ai/application/ai_providers.dart';
 import 'package:build_ai/features/auth/application/auth_providers.dart';
+import 'package:build_ai/features/billing/domain/plan_status.dart';
+import 'package:build_ai/features/orders/application/order_providers.dart';
+import 'package:build_ai/features/orders/domain/order.dart';
 import 'package:build_ai/features/shell/app_bottom_nav.dart';
-import 'package:build_ai/features/shell/app_dock.dart';
+import 'package:build_ai/features/shell/app_sidebar.dart';
+import 'package:build_ai/features/shell/app_top_bar.dart';
+import 'package:build_ai/features/shop/application/shop_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// A floating glass bar at the bottom on phones, a floating glass dock at the top on wide screens
-/// (Web, tablets).
+/// A floating glass bar at the bottom on phones; on wide screens a glass sidebar on the left with a
+/// top bar (search, alerts, account).
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.navigationShell});
 
@@ -24,20 +30,47 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isWide = AppLayout.isWide(MediaQuery.sizeOf(context).width);
-    final email = ref.watch(authStateProvider).valueOrNull?.email;
 
     if (isWide) {
+      final email = ref.watch(authStateProvider).valueOrNull?.email;
+      final shop = ref.watch(currentShopProvider).valueOrNull;
+      final status = PlanStatus.of(shop, DateTime.now());
+      final counts = ref.watch(orderCountsProvider).valueOrNull;
+      final questions = ref.watch(ownerQuestionsProvider).valueOrNull;
+      final alerts = (counts?[OrderStatus.needsReview] ?? 0) +
+          (counts?[OrderStatus.pending] ?? 0) +
+          (questions?.where((q) => q.isOpen).length ?? 0);
+      final name = (shop?.name.trim().isNotEmpty ?? false) ? shop!.name.trim() : (email ?? '');
       return Scaffold(
-        body: Column(
+        body: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            AppDock(
+            AppSidebar(
               currentIndex: navigationShell.currentIndex,
               onSelect: _select,
               onPlans: () => context.go('/more/billing'),
               onAccount: () => context.go('/more/settings'),
+              status: status,
               email: email,
             ),
-            Expanded(child: navigationShell),
+            Expanded(
+              child: Column(
+                children: <Widget>[
+                  AppTopBar(
+                    name: name,
+                    planName: status.planName ?? 'No plan',
+                    alerts: alerts,
+                    onSearch: (q) {
+                      ref.read(orderSearchProvider.notifier).state = q.trim();
+                      context.go('/orders');
+                    },
+                    onBell: () => context.go('/inbox'),
+                    onAccount: () => context.go('/more/settings'),
+                  ),
+                  Expanded(child: navigationShell),
+                ],
+              ),
+            ),
           ],
         ),
       );

@@ -53,8 +53,8 @@ class GlassCard extends StatelessWidget {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: <Color>[
-                      AppColors.white.withValues(alpha: strong ? 0.88 : 0.72),
-                      AppColors.white.withValues(alpha: strong ? 0.60 : 0.42),
+                      AppColors.white.withValues(alpha: strong ? 0.98 : 0.94),
+                      AppColors.white.withValues(alpha: strong ? 0.90 : 0.80),
                     ],
                   ),
               borderRadius: shape,

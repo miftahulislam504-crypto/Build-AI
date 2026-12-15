@@ -153,15 +153,16 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
       ),
       dividerTheme: const DividerThemeData(
-        color: AppColors.gray200,
+        color: AppColors.ice,
         thickness: 1,
         space: 1,
       ),
       iconTheme: const IconThemeData(color: AppColors.navy),
+      listTileTheme: const ListTileThemeData(iconColor: AppColors.blue),
       progressIndicatorTheme: const ProgressIndicatorThemeData(color: AppColors.blue),
       textSelectionTheme: const TextSelectionThemeData(
         cursorColor: AppColors.blue,
-        selectionColor: AppColors.gray200,
+        selectionColor: AppColors.ice,
         selectionHandleColor: AppColors.blue,
       ),
       switchTheme: SwitchThemeData(

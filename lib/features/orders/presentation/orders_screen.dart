@@ -10,6 +10,7 @@ import 'package:build_ai/core/widgets/screen_scaffold.dart';
 import 'package:build_ai/core/widgets/status_badge.dart';
 import 'package:build_ai/features/orders/application/order_providers.dart';
 import 'package:build_ai/features/orders/domain/order.dart';
+import 'package:build_ai/core/widgets/glass_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -97,14 +98,17 @@ class OrdersScreen extends ConsumerWidget {
                 message: 'Try another filter or a different search.',
               );
             }
-            return Column(
-              children: <Widget>[
-                for (var i = 0; i < shown.length; i++) ...<Widget>[
-                  if (i > 0) const Divider(),
-                  OrderTile(order: shown[i]),
-                ],
-              ],
-            );
+            return GlassCard(
+  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l, vertical: AppSpacing.xs),
+  child: Column(
+    children: <Widget>[
+      for (var i = 0; i < shown.length; i++) ...<Widget>[
+        if (i > 0) const Divider(),
+        OrderTile(order: shown[i]),
+      ],
+    ],
+  ),
+);
           },
         ),
       ],
@@ -133,6 +137,13 @@ class OrderTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.m),
         child: Row(
           children: <Widget>[
+            Container(
+              width: 40,
+              height: 40,
+              decoration: const BoxDecoration(color: AppColors.ice, shape: BoxShape.circle),
+              child: const Icon(Icons.receipt_long_outlined, size: 20, color: AppColors.blue),
+            ),
+            const SizedBox(width: AppSpacing.m),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

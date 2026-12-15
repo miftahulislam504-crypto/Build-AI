@@ -24,6 +24,18 @@ final analyticsProvider = FutureProvider.autoDispose<List<DailyStat>>((ref) asyn
       );
 });
 
+/// The last 7 days for the Home dashboard, whatever range the analytics screen shows.
+final homeWeekProvider = FutureProvider.autoDispose<List<DailyStat>>((ref) async {
+  final shop = ref.watch(currentShopProvider).valueOrNull;
+  if (shop == null) return <DailyStat>[];
+  final now = DateTime.now();
+  return ref.watch(analyticsRepositoryProvider).daily(
+        shop.id,
+        from: dhakaDayBefore(now, 6),
+        to: dhakaDay(now),
+      );
+});
+
 /// Today only, for the Home screen.
 final todayStatsProvider = FutureProvider.autoDispose<DailyStat?>((ref) async {
   final shop = ref.watch(currentShopProvider).valueOrNull;

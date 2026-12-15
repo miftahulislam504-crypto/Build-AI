@@ -13,6 +13,7 @@ import 'package:build_ai/features/customers/application/customer_providers.dart'
 import 'package:build_ai/features/customers/domain/customer.dart';
 import 'package:build_ai/features/orders/application/order_providers.dart';
 import 'package:build_ai/features/orders/presentation/orders_screen.dart';
+import 'package:build_ai/core/widgets/glass_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -217,14 +218,17 @@ class _CustomerDetailScreenState extends ConsumerState<CustomerDetailScreen> {
                 child: Text('No orders yet.'),
               );
             }
-            return Column(
-              children: <Widget>[
-                for (var i = 0; i < list.length; i++) ...<Widget>[
-                  if (i > 0) const Divider(),
-                  OrderTile(order: list[i]),
-                ],
-              ],
-            );
+            return GlassCard(
+  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l, vertical: AppSpacing.xs),
+  child: Column(
+    children: <Widget>[
+      for (var i = 0; i < list.length; i++) ...<Widget>[
+        if (i > 0) const Divider(),
+        OrderTile(order: list[i]),
+      ],
+    ],
+  ),
+);
           },
         ),
       ],

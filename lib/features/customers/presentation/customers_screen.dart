@@ -10,6 +10,7 @@ import 'package:build_ai/core/widgets/screen_scaffold.dart';
 import 'package:build_ai/core/widgets/status_badge.dart';
 import 'package:build_ai/features/customers/application/customer_providers.dart';
 import 'package:build_ai/features/customers/domain/customer.dart';
+import 'package:build_ai/core/widgets/glass_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -110,14 +111,17 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
             if (shown.isEmpty) {
               return const EmptyState(title: 'No matching customers', message: 'Try a different search.');
             }
-            return Column(
-              children: <Widget>[
-                for (var i = 0; i < shown.length; i++) ...<Widget>[
-                  if (i > 0) const Divider(),
-                  _CustomerTile(customer: shown[i]),
-                ],
-              ],
-            );
+            return GlassCard(
+  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l, vertical: AppSpacing.xs),
+  child: Column(
+    children: <Widget>[
+      for (var i = 0; i < shown.length; i++) ...<Widget>[
+        if (i > 0) const Divider(),
+        _CustomerTile(customer: shown[i]),
+      ],
+    ],
+  ),
+);
           },
         ),
       ],
@@ -144,6 +148,15 @@ class _CustomerTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.m),
         child: Row(
           children: <Widget>[
+            CircleAvatar(
+              radius: 20,
+              backgroundColor: AppColors.ice,
+              child: Text(
+                customer.displayName.isEmpty ? '?' : customer.displayName.substring(0, 1).toUpperCase(),
+                style: text.labelLarge,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.m),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
