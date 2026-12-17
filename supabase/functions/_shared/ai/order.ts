@@ -165,7 +165,7 @@ const REASON_TEXT: Record<RiskCode, string> = {
   duplicate_order: "Looks like a duplicate of a recent order.",
   advance_paid_claimed: "The customer says they paid an advance: please verify it.",
   caution_marked: "You marked this customer with a caution.",
-  network_flagged: "Other Build AI shops had cancelled parcels from this number. Check before you ship.",
+  network_flagged: "Other EZ Sales AI shops had cancelled parcels from this number. Check before you ship.",
 };
 
 export function reviewReasonText(codes: RiskCode[]): string {

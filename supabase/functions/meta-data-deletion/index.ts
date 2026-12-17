@@ -30,7 +30,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (!found) return plain(404, "Request not found.");
     return plain(
       200,
-      `Build AI data deletion request ${code}\nReceived: ${found.createdAt}\nStatus: completed\nFacebook connections removed: ${found.channelsRemoved}\n` +
+      `EZ Sales AI data deletion request ${code}\nReceived: ${found.createdAt}\nStatus: completed\nFacebook connections removed: ${found.channelsRemoved}\n` +
         "The Page connection and its access token were deleted. Messages are deleted when the shop owner deletes the shop or after the retention period.",
     );
   }

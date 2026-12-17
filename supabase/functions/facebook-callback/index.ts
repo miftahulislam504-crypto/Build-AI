@@ -7,11 +7,11 @@ import { createChannelRuntime } from "../_shared/channels/runtime.ts";
 import { plain } from "../_shared/http.ts";
 
 const MESSAGES: Record<string, string> = {
-  ok: "Facebook is connected. Go back to the Build AI app and choose your Page.",
-  cancelled: "Facebook login was cancelled. Go back to the Build AI app and try again.",
-  no_pages: "No Page was shared. Go back to the Build AI app, start again and select a Page.",
-  expired: "This link has expired. Go back to the Build AI app and start again.",
-  failed: "Facebook could not finish the login. Go back to the Build AI app and try again.",
+  ok: "Facebook is connected. Go back to the EZ Sales AI app and choose your Page.",
+  cancelled: "Facebook login was cancelled. Go back to the EZ Sales AI app and try again.",
+  no_pages: "No Page was shared. Go back to the EZ Sales AI app, start again and select a Page.",
+  expired: "This link has expired. Go back to the EZ Sales AI app and start again.",
+  failed: "Facebook could not finish the login. Go back to the EZ Sales AI app and try again.",
 };
 
 function finish(appUrl: string, outcome: string): Response {

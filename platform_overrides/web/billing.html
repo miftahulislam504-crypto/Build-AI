@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Billing - Build AI</title>
+  <title>Billing - EZ Sales AI</title>
   <style>
     :root {
       --bg: #fff; --fg: #0a1f5c; --muted: #5a6a8c; --line: #dce6fa; --zebra: #f6f9ff;
@@ -100,7 +100,7 @@
     <div class="msg" id="notice" role="status" hidden></div>
 
     <section id="login" hidden>
-      <p>Sign in with the account you use in the Build AI app.</p>
+      <p>Sign in with the account you use in the EZ Sales AI app.</p>
       <label for="email">Email</label>
       <input id="email" type="email" autocomplete="email" maxlength="200">
       <label for="password">Password</label>
@@ -146,7 +146,7 @@
 
   <script src="billing-config.js"></script>
   <script>
-    // Build AI billing page. English only. It signs in with the same account as the app, then talks to the
+    // EZ Sales AI billing page. English only. It signs in with the same account as the app, then talks to the
     // "billing" function: overview (plans, packs, your payments) and submit (a bKash TrxID). The price is never
     // sent from here; the server reads it. Buying happens on this page; the web app links here from Plan and billing (the Android app has no link on purpose).
     var cfg = window.BUILD_AI_BILLING || {};

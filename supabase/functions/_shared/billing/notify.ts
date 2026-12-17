@@ -39,7 +39,7 @@ export function paymentEmail(
       : `${payment.quantity ?? 0} extra messages were added to your shop.`;
     return {
       to: "",
-      subject: payment.kind === "plan" ? "Your Build AI plan is active" : "Your extra messages were added",
+      subject: payment.kind === "plan" ? "Your EZ Sales AI plan is active" : "Your extra messages were added",
       text: `Your payment is confirmed (${base}).\n${detail}${footer(billingUrl)}`,
     };
   }
@@ -58,14 +58,14 @@ export function noticeEmail(notice: DueNotice, billingUrl: string): EmailMessage
   if (notice.kind === "expiring") {
     return {
       to: "",
-      subject: "Your Build AI plan ends soon",
+      subject: "Your EZ Sales AI plan ends soon",
       text: `Your ${notice.planName} plan for ${notice.shopName} is valid until ${formatDate(notice.periodEnd)}.\n` +
         `If it is not renewed, the AI agent stops answering customers on ${formatDate(notice.stopsAt)}.${footer(billingUrl)}`,
     };
   }
   return {
     to: "",
-    subject: "Your Build AI plan has ended",
+    subject: "Your EZ Sales AI plan has ended",
     text: `The ${notice.planName} plan for ${notice.shopName} has ended, so the AI agent no longer answers customers.\n` +
       `Renew on the billing page and it turns on again right away.${footer(billingUrl)}`,
   };

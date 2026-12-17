@@ -79,7 +79,7 @@ test("the whole flow: code by SMS, then the appeal with that code", async () => 
   const sms = fakeSms();
   const started = await startCustomerAppeal({ db, sms, makeCode: () => "482913" }, PHONE);
   await started.deliver?.();
-  const code = /Build AI code: (\d{6})/.exec(sms.sent[0]?.text ?? "")?.[1];
+  const code = /EZ Sales AI code: (\d{6})/.exec(sms.sent[0]?.text ?? "")?.[1];
   assert.equal(code, "482913");
 
   const wrong = await submitCustomerAppeal(db, { phone: PHONE, code: "000000", message: "These were not mine", contact: null });

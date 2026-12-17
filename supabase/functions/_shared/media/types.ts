@@ -11,6 +11,7 @@ export interface MediaDeps {
   mediaDb: MediaDb;
   /** Embeds search words (null when no embedding provider is set up). */
   embed: (texts: string[]) => Promise<number[][] | null>;
+  embedImage?: (image: { bytes: Uint8Array; mime: string }) => Promise<number[] | null>;
   fetchFn: MediaFetch;
   config: MediaConfig;
   /** Same score threshold the AI's own item search uses. */

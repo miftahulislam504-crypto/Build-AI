@@ -182,7 +182,7 @@ test("connect: a Page already used by another shop is refused, also when the dat
   other.channels.channels.get(CHANNEL_ID)!.shopId = "someone-else";
   const stateId = await readyLogin(other, [{ id: PAGE_ID, name: "Taken", access_token: "t" }]);
   const direct = await connectPage(other.deps, SHOP, stateId, PAGE_ID);
-  assert.deepEqual(direct, { ok: false, error: "This Page is already connected to another Build AI shop." });
+  assert.deepEqual(direct, { ok: false, error: "This Page is already connected to another EZ Sales AI shop." });
 
   const race = await setup();
   race.channels.takenPages.add("P9");

@@ -48,7 +48,7 @@ export function makeCode(): string {
 }
 
 export function smsText(code: string, minutes: number): string {
-  return `Build AI code: ${code}. Valid ${minutes} min. Use it to report a wrong parcel record for your number. Do not share it.`;
+  return `EZ Sales AI code: ${code}. Valid ${minutes} min. Use it to report a wrong parcel record for your number. Do not share it.`;
 }
 
 export interface StartResult {

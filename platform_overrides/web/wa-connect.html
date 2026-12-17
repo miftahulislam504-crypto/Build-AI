@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Connect WhatsApp - Build AI</title>
+  <title>Connect WhatsApp - EZ Sales AI</title>
   <style>
     html, body { height: 100%; margin: 0; }
     body {
@@ -38,7 +38,7 @@
   </main>
   <script>
     // The page of the WhatsApp signup (Meta Embedded Signup). It never sees a token: the code Meta returns is
-    // sent to the Build AI server, which exchanges it. The secret "n" in the address is the permission.
+    // sent to the EZ Sales AI server, which exchanges it. The secret "n" in the address is the permission.
     var params = new URLSearchParams(location.search);
     var nonce = params.get("n") || "";
     var api = params.get("f") || "";
@@ -73,19 +73,19 @@
       if (finished) return;
       finished = true;
       goEl.hidden = true;
-      show("Finishing", "Connecting your WhatsApp number to Build AI.");
+      show("Finishing", "Connecting your WhatsApp number to EZ Sales AI.");
       payload.n = nonce;
       fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
         .then(function (r) { return r.json(); })
         .then(function (d) {
           if (d && d.ok) {
-            show("WhatsApp is connected", "Go back to the Build AI app. It shows your number now.", "You can close this tab.");
+            show("WhatsApp is connected", "Go back to the EZ Sales AI app. It shows your number now.", "You can close this tab.");
           } else {
-            show("WhatsApp was not connected", (d && d.error) || "Go back to the Build AI app and try again.", "You can close this tab.");
+            show("WhatsApp was not connected", (d && d.error) || "Go back to the EZ Sales AI app and try again.", "You can close this tab.");
           }
         })
         .catch(function () {
-          show("WhatsApp was not connected", "The server could not be reached. Go back to the Build AI app and try again.", "You can close this tab.");
+          show("WhatsApp was not connected", "The server could not be reached. Go back to the EZ Sales AI app and try again.", "You can close this tab.");
         });
     }
 
@@ -130,28 +130,28 @@
       window.fbAsyncInit = function () {
         FB.init({ appId: config.app_id, autoLogAppEvents: false, xfbml: false, version: config.graph_version });
         goEl.hidden = false;
-        show("Connect WhatsApp", "Sign in with Facebook, choose your WhatsApp Business account and number, and allow Build AI to answer your customers.", "Build AI sees only the messages of the number you choose. You can pause or disconnect at any time in the app.");
+        show("Connect WhatsApp", "Sign in with Facebook, choose your WhatsApp Business account and number, and allow EZ Sales AI to answer your customers.", "EZ Sales AI sees only the messages of the number you choose. You can pause or disconnect at any time in the app.");
       };
       var s = document.createElement("script");
       s.async = true;
       s.src = "https://connect.facebook.net/en_US/sdk.js";
-      s.onerror = function () { show("Could not load Facebook", "Check your connection and open the link again from the Build AI app."); };
+      s.onerror = function () { show("Could not load Facebook", "Check your connection and open the link again from the EZ Sales AI app."); };
       document.body.appendChild(s);
     }
 
     goEl.addEventListener("click", launch);
 
     if (!/^[0-9a-f]{64}$/.test(nonce) || !validApi(api)) {
-      show("This link is not valid", "Go back to the Build AI app and start the WhatsApp connection again.");
+      show("This link is not valid", "Go back to the EZ Sales AI app and start the WhatsApp connection again.");
     } else {
       fetch(api + "?n=" + encodeURIComponent(nonce))
         .then(function (r) { return r.json(); })
         .then(function (d) {
-          if (!d || !d.ok) { show("This link cannot be used", (d && d.error) || "Go back to the Build AI app and start again."); return; }
+          if (!d || !d.ok) { show("This link cannot be used", (d && d.error) || "Go back to the EZ Sales AI app and start again."); return; }
           config = d;
           loadSdk();
         })
-        .catch(function () { show("Could not reach the server", "Check your connection and open the link again from the Build AI app."); });
+        .catch(function () { show("Could not reach the server", "Check your connection and open the link again from the EZ Sales AI app."); });
     }
   </script>
 </body>

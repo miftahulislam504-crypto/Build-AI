@@ -50,7 +50,7 @@ function cleanName(name: string): string {
   return name.replace(/["\n\r\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
 }
 
-async function findCandidates(deps: MediaDeps, shopId: string, queries: string[]): Promise<ItemRecord[]> {
+async function findCandidates(deps: MediaDeps, shopId: string, queries: string[], image: { bytes: Uint8Array; mime: string }): Promise<ItemRecord[]> {
   let vectors: number[][] | null = null;
   try {
     vectors = await deps.embed(queries);
@@ -65,10 +65,22 @@ async function findCandidates(deps: MediaDeps, shopId: string, queries: string[]
       if (!known || (hit.score ?? 0) > (known.score ?? 0)) best.set(hit.id, hit);
     }
   }
-  return [...best.values()]
+  const limit = deps.config.candidateLimit;
+  const byText = [...best.values()]
     .filter((item) => (item.score ?? 0) >= deps.searchMinScore)
-    .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
-    .slice(0, deps.config.candidateLimit);
+    .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+
+  // Also look the picture itself up. "¤¤¤" matches no name, so only the vector ranks the items.
+  // No score cut here: picture-to-text scores run low, and the vision comparison decides.
+  let byImage: ItemRecord[] = [];
+  try {
+    const vector = deps.embedImage ? await deps.embedImage(image) : null;
+    if (vector) byImage = await deps.ai.searchItems(shopId, "¤¤¤", vector, limit);
+  } catch {
+    byImage = []; // the text candidates still work
+  }
+  const extra = byImage.filter((hit) => !byText.slice(0, limit).some((t) => t.id === hit.id)).slice(0, Math.min(2, limit));
+  return [...byText.slice(0, limit - extra.length), ...extra];
 }
 
 async function loadPhotos(deps: MediaDeps, shopId: string, items: ItemRecord[]): Promise<Candidate[]> {
@@ -134,7 +146,7 @@ export async function analysePicture(
     let queries = jsonStringList(description.search_queries, 4, 60);
     if (queries.length === 0 && summary !== "") queries = [summary.slice(0, 60)];
     if (queries.length === 0) return done({ kind: "no_match", summary });
-    const found = await findCandidates(deps, shopId, queries);
+    const found = await findCandidates(deps, shopId, queries, image);
     if (found.length === 0) return done({ kind: "no_match", summary });
 
     // 3. Compare with the shop's photos

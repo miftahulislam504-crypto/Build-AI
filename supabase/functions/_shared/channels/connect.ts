@@ -158,7 +158,7 @@ export async function connectPage(
 
   const existing = await deps.channels.findChannelByPage(pageId);
   if (existing && existing.shopId !== shopId) {
-    return { ok: false, error: "This Page is already connected to another Build AI shop." };
+    return { ok: false, error: "This Page is already connected to another EZ Sales AI shop." };
   }
 
   // Renewing a connection that needs reconnecting does not use up another place in the plan.
@@ -177,7 +177,7 @@ export async function connectPage(
   } catch (error) {
     const detail = error instanceof MetaApiError ? error.message : "unexpected error";
     deps.log?.(`subscribe failed for a Page: ${detail}`);
-    return { ok: false, error: `Facebook did not allow Build AI to receive messages for this Page (${detail}).` };
+    return { ok: false, error: `Facebook did not allow EZ Sales AI to receive messages for this Page (${detail}).` };
   }
 
   try {
@@ -194,7 +194,7 @@ export async function connectPage(
     return { ok: true, channelId: channel.id, name: channel.name };
   } catch (error) {
     if (error instanceof PageAlreadyConnectedError) {
-      return { ok: false, error: "This Page is already connected to another Build AI shop." };
+      return { ok: false, error: "This Page is already connected to another EZ Sales AI shop." };
     }
     throw error;
   }

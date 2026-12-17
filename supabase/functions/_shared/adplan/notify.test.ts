@@ -4,7 +4,7 @@ import type { EmailConfig } from "../ai/notify.ts";
 import { adPlanEmail, notifyAdPlan, type AdPlanNotifyDeps } from "./notify.ts";
 import type { NotifyInfo } from "./types.ts";
 
-const EMAIL: EmailConfig = { apiKey: "key", from: "Build AI <a@example.test>", appUrl: "https://app.example.test", baseUrl: "https://mail.example.test" };
+const EMAIL: EmailConfig = { apiKey: "key", from: "EZ Sales AI <a@example.test>", appUrl: "https://app.example.test", baseUrl: "https://mail.example.test" };
 const INFO: NotifyInfo = { ownerId: "owner-1", shopName: "Rongdhonu", notifyAdPlan: true };
 
 function setup(over: Partial<AdPlanNotifyDeps> = {}, info: NotifyInfo | null = INFO) {

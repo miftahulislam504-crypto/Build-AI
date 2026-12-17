@@ -173,7 +173,7 @@ test("the plan's channel limit and numbers of other shops are respected", async 
   const b = await nonceOf(taken.deps, taken.h.db.shop.id);
   const r2 = await completeWhatsAppSignup(taken.deps, b.nonce, finish());
   assert.equal(r2.ok, false);
-  if (!r2.ok) assert.match(r2.error, /another Build AI shop/);
+  if (!r2.ok) assert.match(r2.error, /another EZ Sales AI shop/);
 });
 
 test("connecting a number that was disconnected before brings the same channel back with its settings", async () => {

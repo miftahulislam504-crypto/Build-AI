@@ -6,7 +6,7 @@ import type { AiDb, OrderNotice, OwnerQuestionRecord, ShopContext } from "./type
 
 export interface EmailConfig {
   apiKey: string;
-  /** For example: Build AI <alerts@yourdomain.com>. The domain must be verified with the email provider. */
+  /** For example: EZ Sales AI <alerts@yourdomain.com>. The domain must be verified with the email provider. */
   from: string;
   /** The web app address, used for the link in the email. */
   appUrl: string;
@@ -78,17 +78,17 @@ export function ownerQuestionsEmail(
   });
   if (count > 10) lines.push(`...and ${count - 10} more.`);
   lines.push("");
-  lines.push(appLink ? `Open the Inbox to answer: ${appLink}` : "Open Build AI and go to Inbox to answer.");
+  lines.push(appLink ? `Open the Inbox to answer: ${appLink}` : "Open EZ Sales AI and go to Inbox to answer.");
   lines.push("Customers on Messenger and WhatsApp can only be answered within 24 hours of their last message.");
   return {
-    subject: count === 1 ? "Build AI: a customer question needs your answer" : `Build AI: ${count} customer questions need your answer`,
+    subject: count === 1 ? "EZ Sales AI: a customer question needs your answer" : `EZ Sales AI: ${count} customer questions need your answer`,
     text: lines.join("\n"),
   };
 }
 
 export function limitReachedEmail(shopName: string, appLink: string): { subject: string; text: string } {
   return {
-    subject: "Build AI: your AI replies for today are used up",
+    subject: "EZ Sales AI: your AI replies for today are used up",
     text: [
       `Your AI agent for ${shopName} has used all of today's replies and has stopped answering customers.`,
       "It starts again after midnight (Bangladesh time), or right away when you add extra messages on the website.",
@@ -147,7 +147,7 @@ export async function notifyOwnerLimitReached(deps: NotifyDeps, shop: ShopContex
 
 export function channelBrokenEmail(shopName: string, pageName: string, appLink: string): { subject: string; text: string } {
   return {
-    subject: "Build AI: reconnect your Facebook Page",
+    subject: "EZ Sales AI: reconnect your Facebook Page",
     text: [
       `Your AI agent for ${shopName} cannot send messages on the Facebook Page "${pageName}" any more.`,
       "Facebook rejected the saved connection (the password may have changed or access was removed).",
@@ -181,10 +181,10 @@ export function whatsAppLimitEmail(
   used: number,
   appLink: string,
 ): { subject: string; text: string } {
-  const open = appLink ? `Open the app: ${appLink}` : "Open Build AI, More, Agents.";
+  const open = appLink ? `Open the app: ${appLink}` : "Open EZ Sales AI, More, Agents.";
   if (kind === "near") {
     return {
-      subject: "Build AI: WhatsApp free messages are running low",
+      subject: "EZ Sales AI: WhatsApp free messages are running low",
       text: [
         `Your AI agent for ${shopName} has used about ${used} of this month's free WhatsApp service messages on "${channelName}".`,
         "Direct chats (customers who message the number without an ad) stop automatically before the free allowance is used up, so Meta does not charge you.",
@@ -194,7 +194,7 @@ export function whatsAppLimitEmail(
     };
   }
   return {
-    subject: "Build AI: WhatsApp direct chats were switched off",
+    subject: "EZ Sales AI: WhatsApp direct chats were switched off",
     text: [
       `The AI for ${shopName} stopped answering direct WhatsApp chats on "${channelName}" because this month's free message allowance is nearly used up.`,
       "It still answers chats that start from a Click-to-WhatsApp ad, which are free. Direct chats can be turned on again next month in More, Agents.",
@@ -298,15 +298,15 @@ export function newOrdersEmail(
   });
   if (orders.length > 10) lines.push(`...and ${orders.length - 10} more.`);
   lines.push("");
-  lines.push(appLink ? `Open the orders: ${appLink}` : "Open Build AI and go to Orders.");
+  lines.push(appLink ? `Open the orders: ${appLink}` : "Open EZ Sales AI and go to Orders.");
   const subject =
     orders.length === 1
       ? review.length === 1
-        ? `Build AI: order #${orders[0].orderNo} needs your review`
-        : `Build AI: new order #${orders[0].orderNo}`
+        ? `EZ Sales AI: order #${orders[0].orderNo} needs your review`
+        : `EZ Sales AI: new order #${orders[0].orderNo}`
       : review.length > 0
-      ? `Build AI: ${orders.length} new orders, ${review.length} to review`
-      : `Build AI: ${orders.length} new orders`;
+      ? `EZ Sales AI: ${orders.length} new orders, ${review.length} to review`
+      : `EZ Sales AI: ${orders.length} new orders`;
   return { subject, text: lines.join("\n") };
 }
 

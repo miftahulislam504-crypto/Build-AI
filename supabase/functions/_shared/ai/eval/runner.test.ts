@@ -79,7 +79,7 @@ test("the harness runs cases end to end with the mock model", async () => {
   assert.equal(summary.costLeaks, 0);
   assert.ok(summary.avgInputTokens > 0);
   const report = renderReport([summary], new Map([["mock", results]]), { inPerM: 1, outPerM: 4, usdBdt: 120 });
-  assert.match(report, /Build AI eval report/);
+  assert.match(report, /EZ Sales AI eval report/);
   assert.match(report, /taka/);
 });
 

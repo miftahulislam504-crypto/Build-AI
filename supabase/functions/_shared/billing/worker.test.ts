@@ -5,7 +5,7 @@ import { notifyPaymentDecision, noticeEmail, paymentEmail, type NotifyDeps } fro
 import { runBillingWorker } from "./worker.ts";
 import { MemoryBillingDb } from "./testing/memory_db.ts";
 
-const EMAIL: EmailConfig = { apiKey: "k", from: "Build AI <a@b.c>", appUrl: "", baseUrl: "https://mail.test" };
+const EMAIL: EmailConfig = { apiKey: "k", from: "EZ Sales AI <a@b.c>", appUrl: "", baseUrl: "https://mail.test" };
 
 function setup(email: EmailConfig | null = EMAIL, failSend = false) {
   const db = new MemoryBillingDb();

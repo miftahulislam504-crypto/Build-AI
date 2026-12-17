@@ -1,4 +1,4 @@
--- Build AI - fraud network: things the operator does in the SQL editor until the Admin screen exists
+-- EZ Sales AI - fraud network: things the operator does in the SQL editor until the Admin screen exists
 -- (Phase 11). Run the statements one at a time. Nothing here is run automatically.
 -- The SQL editor runs as the database owner, so it can call the server-only fraud_* functions.
 

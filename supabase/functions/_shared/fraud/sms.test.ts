@@ -8,7 +8,7 @@ function env(values: Record<string, string>): (name: string) => string | undefin
 
 const GOOD = {
   SMS_GATEWAY_URL: "https://sms.example.com/send",
-  SMS_GATEWAY_BODY: JSON.stringify({ api_key: "secret", to: "{to_intl}", text: "{message}", sender: "BuildAI" }),
+  SMS_GATEWAY_BODY: JSON.stringify({ api_key: "secret", to: "{to_intl}", text: "{message}", sender: "EZSalesAI" }),
 };
 
 test("the gateway is not set up without an https address and a body that carries the message", () => {
@@ -40,7 +40,7 @@ test("a JSON gateway gets a JSON body with the number and message filled in", as
   });
   assert.equal(await sms.send("+8801712345678", 'Code "1" & more'), true);
   assert.equal(seen[0]?.url, "https://sms.example.com/send");
-  assert.deepEqual(JSON.parse(String(seen[0]?.init.body)), { api_key: "secret", to: "8801712345678", text: 'Code "1" & more', sender: "BuildAI" });
+  assert.deepEqual(JSON.parse(String(seen[0]?.init.body)), { api_key: "secret", to: "8801712345678", text: 'Code "1" & more', sender: "EZSalesAI" });
   assert.equal((seen[0]?.init.headers as Record<string, string>)["Content-Type"], "application/json");
 });
 

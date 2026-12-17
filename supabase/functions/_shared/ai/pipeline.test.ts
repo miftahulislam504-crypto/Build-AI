@@ -366,10 +366,10 @@ test("a number flagged by the fraud network sends the AI's order to review, with
   await say("M, Sumi, 01912345678, Road 1, Uttara, Dhaka");
   const reply = await say("ji");
   assert.equal(db.orders[0].status, "needs_review");
-  assert.match(db.orders[0].reviewReason ?? "", /Other Build AI shops/);
+  assert.match(db.orders[0].reviewReason ?? "", /Other EZ Sales AI shops/);
   assert.equal(db.questions.some((q) => q.reason === "order_review"), true);
   // What the customer is told is the normal "received" message: no flag, no other shops.
-  assert.doesNotMatch(JSON.stringify(reply), /flag|other shops|Build AI shops/i);
+  assert.doesNotMatch(JSON.stringify(reply), /flag|other shops|EZ Sales AI shops/i);
 });
 
 test("when the fraud network is down the order still goes through as normal", async () => {

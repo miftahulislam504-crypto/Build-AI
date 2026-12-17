@@ -126,7 +126,7 @@ test("dismiss", async () => {
 
 // ---- email ----
 
-const emailEnv = (n: string) => ({ RESEND_API_KEY: "re_x", NOTIFY_FROM_EMAIL: "Build AI <a@b.test>", APP_URL: "https://app.test/" } as Record<string, string>)[n];
+const emailEnv = (n: string) => ({ RESEND_API_KEY: "re_x", NOTIFY_FROM_EMAIL: "EZ Sales AI <a@b.test>", APP_URL: "https://app.test/" } as Record<string, string>)[n];
 
 function mailDeps(db: ReturnType<typeof makeDb>, sent: Array<Record<string, unknown>>, ownerEmail: string | null = "owner@test.dev") {
   return {

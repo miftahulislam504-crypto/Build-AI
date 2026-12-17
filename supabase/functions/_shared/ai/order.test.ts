@@ -115,5 +115,5 @@ test("assessRisk: a number the fraud network flags goes to review", () => {
   assert.deepEqual(assessRisk({ ...base, networkFlagged: true }), ["network_flagged"]);
   assert.deepEqual(assessRisk({ ...base, networkFlagged: false }), []);
   assert.deepEqual(assessRisk({ ...base }), []);
-  assert.match(reviewReasonText(["network_flagged"]), /Other Build AI shops/);
+  assert.match(reviewReasonText(["network_flagged"]), /Other EZ Sales AI shops/);
 });

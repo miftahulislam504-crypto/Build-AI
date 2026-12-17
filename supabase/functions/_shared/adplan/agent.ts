@@ -1,4 +1,4 @@
-// The link between an ad plan and the shop's Build AI agent (plan M11: for Click-to-WhatsApp and
+// The link between an ad plan and the shop's EZ Sales AI agent (plan M11: for Click-to-WhatsApp and
 // Click-to-Messenger goals the plan is built with the agent in mind). Everything here is worked out from
 // facts in the database and from the benchmark range: is the channel connected, is the agent paused,
 // how many chats a day the budget can bring, how many chats the plan's daily AI replies can answer.

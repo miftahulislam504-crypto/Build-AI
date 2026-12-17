@@ -6,6 +6,8 @@ export interface EmbeddingConfig {
   baseUrl: string; // OpenAI-compatible, for example https://api.openai.com/v1
   apiKey: string;
   model: string;
+  /** True when the Gemini API is used directly (text and pictures share one vector space). */
+  gemini?: boolean;
 }
 
 export interface ItemLike {
@@ -63,7 +65,18 @@ export type FetchLike = (
 
 export function configFromEnv(get: (name: string) => string | undefined): EmbeddingConfig | null {
   const apiKey = get("EMBEDDING_API_KEY");
-  if (!apiKey) return null;
+  if (!apiKey) {
+    // No separate provider: use the Gemini key the AI already has.
+    const geminiKey = get("GEMINI_API_KEY");
+    if (!geminiKey) return null;
+    const model = get("EMBEDDING_MODEL");
+    return {
+      apiKey: geminiKey,
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta",
+      model: model?.startsWith("gemini-") ? model : "gemini-embedding-2",
+      gemini: true,
+    };
+  }
   return {
     apiKey,
     baseUrl: (get("EMBEDDING_BASE_URL") ?? "https://api.openai.com/v1").replace(/\/+$/, ""),
@@ -76,8 +89,14 @@ export async function embedTexts(
   texts: string[],
   config: EmbeddingConfig,
   fetchFn: FetchLike,
+  kind: "query" | "document" = "document",
 ): Promise<number[][]> {
   if (texts.length === 0) return [];
+  if (config.gemini) {
+    // The task prefixes Google recommends for retrieval with this model.
+    const prefix = kind === "query" ? "task: search result | query: " : "title: none | text: ";
+    return await Promise.all(texts.map((text) => embedGemini([{ text: prefix + text }], config, fetchFn)));
+  }
 
   const response = await fetchFn(`${config.baseUrl}/embeddings`, {
     method: "POST",
@@ -114,4 +133,39 @@ export async function embedTexts(
     }
     return vector;
   });
+}
+
+async function embedGemini(parts: unknown[], config: EmbeddingConfig, fetchFn: FetchLike): Promise<number[]> {
+  const response = await fetchFn(`${config.baseUrl}/models/${config.model}:embedContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": config.apiKey },
+    body: JSON.stringify({
+      model: `models/${config.model}`,
+      content: { parts },
+      output_dimensionality: EMBEDDING_DIMENSIONS,
+    }),
+  });
+  if (!response.ok) {
+    throw new Error(`Embedding provider returned ${response.status}: ${(await response.text()).slice(0, 300)}`);
+  }
+  const payload = (await response.json()) as { embedding?: { values?: number[] } };
+  const values = payload.embedding?.values;
+  if (!Array.isArray(values) || values.length !== EMBEDDING_DIMENSIONS) {
+    throw new Error("Embedding provider returned an unexpected vector.");
+  }
+  return values;
+}
+
+/** A picture's vector, comparable with item text vectors. Null when the provider cannot read pictures. */
+export async function embedImage(
+  image: { bytes: Uint8Array; mime: string },
+  config: EmbeddingConfig | null,
+  fetchFn: FetchLike,
+): Promise<number[] | null> {
+  if (!config?.gemini) return null;
+  let binary = "";
+  for (let i = 0; i < image.bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...image.bytes.subarray(i, i + 0x8000));
+  }
+  return await embedGemini([{ inline_data: { mime_type: image.mime, data: btoa(binary) } }], config, fetchFn);
 }

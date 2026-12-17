@@ -50,7 +50,7 @@ export async function getSignupPageConfig(
 ): Promise<{ ok: true; appId: string; configId: string; graphVersion: string; coexistence: boolean } | Failure> {
   const record = await deps.channels.getOAuthStateByNonce(nonce);
   if (!record || record.kind !== "whatsapp" || record.status !== "waiting" || new Date(record.expiresAt).getTime() < deps.now().getTime()) {
-    return { ok: false, error: "This link has expired. Go back to the Build AI app and start again." };
+    return { ok: false, error: "This link has expired. Go back to the EZ Sales AI app and start again." };
   }
   return { ok: true, appId: deps.signup.appId, configId: deps.signup.configId, graphVersion: deps.signup.graphVersion, coexistence: deps.signup.coexistence };
 }
@@ -76,7 +76,7 @@ function newPin(): string {
 export async function completeWhatsAppSignup(deps: WaConnectDeps, nonce: string, result: SignupResult): Promise<{ ok: true } | Failure> {
   const record = await deps.channels.getOAuthStateByNonce(nonce);
   if (!record || record.kind !== "whatsapp" || record.status !== "waiting" || new Date(record.expiresAt).getTime() < deps.now().getTime()) {
-    return { ok: false, error: "This link has expired. Go back to the Build AI app and start again." };
+    return { ok: false, error: "This link has expired. Go back to the EZ Sales AI app and start again." };
   }
   const stop = async (error: string): Promise<Failure> => {
     await deps.channels.updateOAuthState(record.id, { status: "error", error });
@@ -98,7 +98,7 @@ export async function completeWhatsAppSignup(deps: WaConnectDeps, nonce: string,
   const token = exchanged.value;
 
   const existing = await deps.wa.findChannelByPhone(result.phoneNumberId);
-  if (existing && existing.shopId !== record.shopId) return await stop("This number is already connected to another Build AI shop.");
+  if (existing && existing.shopId !== record.shopId) return await stop("This number is already connected to another EZ Sales AI shop.");
   if (!existing) {
     const [active, limit] = await Promise.all([deps.channels.countActiveChannels(record.shopId), deps.channels.getChannelLimit(record.shopId)]);
     if (active >= limit) {
@@ -109,7 +109,7 @@ export async function completeWhatsAppSignup(deps: WaConnectDeps, nonce: string,
   const subscribed = await deps.api.subscribeWaba(result.wabaId, token);
   if (!subscribed.ok) {
     deps.log?.(`whatsapp subscribe failed: meta error ${subscribed.code ?? "?"}: ${subscribed.error}`);
-    return await stop(`WhatsApp did not allow Build AI to receive messages for this account (${subscribed.error}).`);
+    return await stop(`WhatsApp did not allow EZ Sales AI to receive messages for this account (${subscribed.error}).`);
   }
 
   // A number that keeps running in the WhatsApp Business app is already registered. A new number is
@@ -144,7 +144,7 @@ export async function completeWhatsAppSignup(deps: WaConnectDeps, nonce: string,
       pinCiphertext: pin ? await deps.encrypt(pin) : null,
     });
   } catch (error) {
-    if (error instanceof PageAlreadyConnectedError) return await stop("This number is already connected to another Build AI shop.");
+    if (error instanceof PageAlreadyConnectedError) return await stop("This number is already connected to another EZ Sales AI shop.");
     throw error;
   }
   await deps.channels.updateOAuthState(record.id, { status: "ready", error: null, resultChannelId: channel.id });

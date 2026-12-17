@@ -49,7 +49,7 @@ function setup(shopOver: Partial<ShopContext> = {}) {
   const deps: NotifyDeps = {
     db,
     config: DEFAULT_AI_CONFIG,
-    email: { apiKey: "k", from: "Build AI <a@b.c>", appUrl: "https://app.example.com", baseUrl: "https://mail.example.com" },
+    email: { apiKey: "k", from: "EZ Sales AI <a@b.c>", appUrl: "https://app.example.com", baseUrl: "https://mail.example.com" },
     fetchFn: async (_url, init) => {
       const body = JSON.parse(String(init?.body ?? "{}"));
       sent.push({ subject: body.subject, text: body.text, to: body.to[0] });
@@ -66,17 +66,17 @@ test("order email: subject and lines for one order, several orders and reviews",
   const review: OrderNotice = { ...one, id: "b", orderNo: 13, status: "needs_review", reviewReason: "The phone number looks wrong." };
 
   const single = newOrdersEmail("Shop", [one], "https://x/orders");
-  assert.equal(single.subject, "Build AI: new order #12");
+  assert.equal(single.subject, "EZ Sales AI: new order #12");
   assert.match(single.text, /#12 \(Messenger, Rahim\): 2 item\(s\), Tk 1510/);
 
   const flagged = newOrdersEmail("Shop", [review], "");
-  assert.equal(flagged.subject, "Build AI: order #13 needs your review");
+  assert.equal(flagged.subject, "EZ Sales AI: order #13 needs your review");
   assert.match(flagged.text, /NEEDS YOUR REVIEW/);
   assert.match(flagged.text, /Why: The phone number looks wrong\./);
-  assert.match(flagged.text, /Open Build AI and go to Orders\./);
+  assert.match(flagged.text, /Open EZ Sales AI and go to Orders\./);
 
   const many = newOrdersEmail("Shop", [one, review], "https://x/orders");
-  assert.equal(many.subject, "Build AI: 2 new orders, 1 to review");
+  assert.equal(many.subject, "EZ Sales AI: 2 new orders, 1 to review");
 });
 
 test("order alert: emails the owner once and marks the order as announced", async () => {

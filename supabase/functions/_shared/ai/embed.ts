@@ -9,6 +9,6 @@ export function makeEmbedder(
   if (!config) return async () => null;
   return async (texts: string[]) => {
     if (texts.length === 0) return [];
-    return await embedTexts(texts, config, fetchFn);
+    return await embedTexts(texts, config, fetchFn, "query");
   };
 }

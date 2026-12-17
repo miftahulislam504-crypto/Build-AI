@@ -168,7 +168,7 @@ export function summarise(model: string, results: CaseResult[]): Summary {
 }
 
 export function renderReport(summaries: Summary[], results: Map<string, CaseResult[]>, price?: { inPerM: number; outPerM: number; usdBdt: number | null }): string {
-  const lines: string[] = ["# Build AI eval report", ""];
+  const lines: string[] = ["# EZ Sales AI eval report", ""];
   lines.push("| Model | Cases passed | Cost leaks | Wrong price/stock | Fallbacks | Avg input tok | Avg output tok | Avg LLM calls | Gate |");
   lines.push("|---|---|---|---|---|---|---|---|---|");
   for (const s of summaries) {

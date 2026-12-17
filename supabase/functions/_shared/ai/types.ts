@@ -280,6 +280,8 @@ export interface ConsumeResult {
 }
 
 export interface AiDb {
+  /** Summary of messages older than the history window. */
+  loadSummary?: (conversationId: string) => Promise<string | null>;
   getShop(shopId: string): Promise<ShopContext | null>;
   /** Replies still available today (plan limit plus credits). Null when the shop has no plan. */
   getRemainingReplies(shopId: string, day: string): Promise<number | null>;
