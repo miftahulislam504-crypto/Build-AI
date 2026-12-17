@@ -128,7 +128,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        Text('Build AI', style: text.headlineLarge),
+                        Text('EZ Sales AI', style: text.headlineLarge),
                         const SizedBox(height: AppSpacing.xs),
                         Text(
                           _isSignUp

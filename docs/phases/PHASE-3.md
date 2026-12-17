@@ -6,7 +6,7 @@ Status: code written. **Nothing in this phase has run against a real Facebook Pa
 
 **App** (More, **Agents**)
 - Agents list: connected Pages with a status badge ("AI on", "Paused until 3:40 PM", "Outside AI hours", "Needs reconnect"). WhatsApp is shown as "Coming soon".
-- **Connect Messenger**: "Continue with Facebook" opens Facebook in the browser; the app waits and updates by itself; the owner picks the Page; Connect. The screen says plainly what Build AI can see: only messages to the chosen Page, never personal messages, friends or other Pages.
+- **Connect Messenger**: "Continue with Facebook" opens Facebook in the browser; the app waits and updates by itself; the owner picks the Page; Connect. The screen says plainly what EZ Sales AI can see: only messages to the chosen Page, never personal messages, friends or other Pages.
 - **Page screen**: pause (1 hour, 3 hours, rest of today, until I turn it on, and "Turn the AI on again"), **AI hours** (weekly days and a time range in Bangladesh time), **quiet time** after the owner writes by hand (15 minutes to 4 hours), **reminder** for unfinished orders (off by default; 30 minutes, 1 or 3 hours), Customer chats, **Disconnect** (one tap and a confirmation).
 - **Customer chats**: the chats on the Page, a read-only transcript (live), **Block / Unblock customer**.
 

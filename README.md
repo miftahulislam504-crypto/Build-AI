@@ -1,4 +1,4 @@
-# Build AI
+# EZ Sales AI
 
 AI Sales Agent for Messenger and WhatsApp businesses. One Flutter codebase for Android and Web.
 
@@ -121,8 +121,8 @@ Google sign-in uses the browser (OAuth), so it does not depend on this key.
 ## 3. Build and release
 
 - **CI** runs on every push: emoji check, `flutter analyze`, `flutter test`, and the Edge Function tests (Node 22).
-- **Build** (Actions, Run workflow): produces the APK (`build-ai-apk` artifact) and the web build
-  (`build-ai-web` artifact). Tick "Deploy the web build to Vercel" to publish the web app.
+- **Build** (Actions, Run workflow): produces the APK (`ez-sales-ai-apk` artifact) and the web build
+  (`ez-sales-ai-web` artifact). Tick "Deploy the web build to Vercel" to publish the web app.
 - **Release**: push a tag such as `v0.1.0`. The Build workflow attaches the APK to a GitHub Release
   (easy to download on a phone) and deploys the web app to Vercel.
 - Fonts: Inter is committed. Noto Sans Bengali is downloaded by `tools/fetch_fonts.sh` (CI does this).

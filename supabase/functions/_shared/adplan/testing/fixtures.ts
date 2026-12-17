@@ -34,7 +34,7 @@ export const PACK: KnowledgePack = {
   asOf: "2026-11-26",
   sections: {
     advantage_plus: "Meta now builds sales, app and leads campaigns in one Advantage+ campaign setup. Start with automatic placements.",
-    messages: "For Click-to-WhatsApp ads choose the Messaging apps conversion location. Connect the Build AI agent before the ads go live.",
+    messages: "For Click-to-WhatsApp ads choose the Messaging apps conversion location. Connect the EZ Sales AI agent before the ads go live.",
     pixel: "Install the Meta Pixel and the Conversions API. Meta suggests an Event Match Quality of 6 or higher.",
     reels: "Make a short vertical video (9:16). Put the hook in the first seconds.",
     learning_and_scaling: "Let an ad set gather about 50 results in a week. Raise the budget in steps of about 20 percent.",

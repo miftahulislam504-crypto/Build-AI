@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Creates the android/ and web/ folders (they are not committed) and applies Build AI patches.
+"""Creates the android/ and web/ folders (they are not committed) and applies EZ Sales AI patches.
 
 Run from anywhere:  python3 tools/bootstrap_platforms.py
 Needs `flutter` on PATH. Safe to run repeatedly.
@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OVERRIDES = ROOT / "platform_overrides"
-APP_NAME = "Build AI"
+APP_NAME = "EZ Sales AI"
 MIN_SDK = 24
 
 # Deep link used to return from the browser after Google sign-in or email confirmation.
@@ -132,7 +132,7 @@ def patch_web():
     html = re.sub(r"<title>.*?</title>", f"<title>{APP_NAME}</title>", html, count=1, flags=re.S)
     html = re.sub(
         r'(<meta name="description" content=")[^"]*(")',
-        r"\1Build AI - AI sales agent for your business.\2",
+        r"\1EZ Sales AI - AI sales agent for your business.\2",
         html,
         count=1,
     )

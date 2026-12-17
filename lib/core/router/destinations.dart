@@ -67,7 +67,7 @@ class MoreDestinations {
     MoreDestination(
       slug: 'agents',
       title: 'Agents',
-      description: 'Connect Messenger, control when the AI replies. WhatsApp comes later.',
+      description: 'Connect Messenger, control when the AI replies. Connect WhatsApp too.',
       icon: Icons.smart_toy_outlined,
       available: true,
     ),
@@ -95,7 +95,7 @@ class MoreDestinations {
     MoreDestination(
       slug: 'fraud-check',
       title: 'Fraud check',
-      description: 'Check a phone number against other Build AI shops before you ship.',
+      description: 'Check a phone number against other EZ Sales AI shops before you ship.',
       icon: Icons.shield_outlined,
       available: true,
     ),

@@ -12,7 +12,7 @@ class BuildAiApp extends ConsumerWidget {
     final router = ref.watch(routerProvider);
 
     return MaterialApp.router(
-      title: 'Build AI',
+      title: 'EZ Sales AI',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       routerConfig: router,

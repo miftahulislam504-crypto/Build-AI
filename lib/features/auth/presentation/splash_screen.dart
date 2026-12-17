@@ -23,7 +23,7 @@ class SplashScreen extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text('Build AI', style: text.headlineMedium),
+                Text('EZ Sales AI', style: text.headlineMedium),
                 const SizedBox(height: AppSpacing.l),
                 if (failed) ...<Widget>[
                   const InlineNotice.error('Could not load your shop. Check your connection.'),

@@ -65,7 +65,7 @@ Repository secrets (Settings, Secrets and variables, Actions). Then run **Deploy
 | `GEMINI_API_KEY` | Required. Key from Google AI Studio. |
 | `GEMINI_MODEL` | Optional. Default `gemini-3.5-flash`. Check the exact id in Google's model list. |
 | `GEMINI_THINKING_LEVEL` | Optional: `minimal`, `low`, `medium`, `high`. Lower is cheaper and faster. Unverified: confirm your model accepts it (the eval will show an error if not). |
-| `RESEND_API_KEY`, `NOTIFY_FROM_EMAIL`, `APP_URL` | Optional. Owner alerts by email (Resend). `NOTIFY_FROM_EMAIL` looks like `Build AI <alerts@yourdomain.com>` and the domain must be verified at Resend. `APP_URL` is your web app address, used for the link in the email. |
+| `RESEND_API_KEY`, `NOTIFY_FROM_EMAIL`, `APP_URL` | Optional. Owner alerts by email (Resend). `NOTIFY_FROM_EMAIL` looks like `EZ Sales AI <alerts@yourdomain.com>` and the domain must be verified at Resend. `APP_URL` is your web app address, used for the link in the email. |
 
 Then, in order:
 1. Run **Deploy database** (applies the new migration). Report any SQL error.

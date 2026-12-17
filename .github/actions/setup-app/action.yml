@@ -1,4 +1,4 @@
-name: Set up Build AI
+name: Set up EZ Sales AI
 description: Installs Java and Flutter, fetches fonts, creates platform folders and runs pub get.
 
 runs:

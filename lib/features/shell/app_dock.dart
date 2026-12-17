@@ -109,7 +109,7 @@ class _Brand extends StatelessWidget {
           child: const Icon(Icons.auto_awesome, size: 19, color: AppColors.white),
         ),
         const SizedBox(width: AppSpacing.m),
-        Text('Build AI', style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+        Text('EZ Sales AI', style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
       ],
     );
   }

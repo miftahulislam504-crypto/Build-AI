@@ -33,10 +33,10 @@ class ConnectScreen extends ConsumerWidget {
       backLabel: 'Agents',
       children: <Widget>[
         if (state.step == ConnectStep.idle || state.step == ConnectStep.starting || state.step == ConnectStep.failed) ...<Widget>[
-          Text('What Build AI can see', style: text.titleSmall),
+          Text('What EZ Sales AI can see', style: text.titleSmall),
           const SizedBox(height: AppSpacing.s),
           Text(
-            'Only messages sent to the one Page you choose. Build AI never sees your personal messages, '
+            'Only messages sent to the one Page you choose. EZ Sales AI never sees your personal messages, '
             'your friends list or your other Pages. You can pause or disconnect at any time.',
             style: text.bodyMedium,
           ),

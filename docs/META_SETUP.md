@@ -1,6 +1,6 @@
 # Meta (Facebook) setup for Messenger
 
-You said App Review and Business Verification are done. This page lists only what Build AI needs
+You said App Review and Business Verification are done. This page lists only what EZ Sales AI needs
 from that app so Phase 3 works. Replace `<ref>` with your Supabase project reference.
 
 ## 1. Function secrets (GitHub repository secrets, then run **Deploy functions**)
@@ -29,7 +29,7 @@ Also redeploy the **web** build once (Actions, Build, deploy_web): it now contai
    - Verify token: the value of `META_VERIFY_TOKEN`
    - Subscribe to the fields **messages**, **messaging_postbacks**, **message_echoes**.
    Meta calls the address once to check it. A wrong token gives 403.
-   Build AI also subscribes every Page the owner connects (this is the per-Page step) when the owner taps Connect.
+   EZ Sales AI also subscribes every Page the owner connects (this is the per-Page step) when the owner taps Connect.
 3. **Permissions the login asks for**: `pages_show_list`, `pages_messaging`, `pages_manage_metadata`.
    They must be approved for the app (you said they are). Ask for nothing more.
 4. **App settings, Basic**:
@@ -56,7 +56,7 @@ The logs show counts and error kinds, never message text, tokens or login codes.
 
 ## 4. Things I could not check (verify these once)
 
-- The exact echo `app_id` of the Page inbox. Build AI treats **any** echo that is not from your own app as the owner
+- The exact echo `app_id` of the Page inbox. EZ Sales AI treats **any** echo that is not from your own app as the owner
   typing (which includes Meta Business Suite auto-replies and other chatbots on the same Page). An echo with no
   `app_id` at all is ignored on purpose, so the AI can never silence itself.
 - Whether your Facebook Login for Business configuration returns a user token from which `/me/accounts` lists Pages.
@@ -95,7 +95,7 @@ Redeploy the **web** build (Actions, Build, deploy_web) so `wa-connect.html` is 
    - Verify token: the value of `META_VERIFY_TOKEN` (the same as for Messenger)
    - Subscribe to **messages**, **smb_message_echoes**, **phone_number_name_update**, and for the
      WhatsApp Business app option **history** and **smb_app_state_sync**.
-   Build AI also subscribes each business account the owner connects, when the owner finishes the signup.
+   EZ Sales AI also subscribes each business account the owner connects, when the owner finishes the signup.
 4. The business token the signup returns is stored encrypted like Page tokens. If Meta ever rejects it, the number
    shows "Needs reconnect" and the owner connects it again.
 

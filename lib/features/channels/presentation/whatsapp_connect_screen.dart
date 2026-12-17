@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 /// Connect a WhatsApp Business number with Meta's Embedded Signup. The signup runs in the browser (a page
-/// of the Build AI website); this screen waits until the server has saved the number.
+/// of the EZ Sales AI website); this screen waits until the server has saved the number.
 class WhatsAppConnectScreen extends ConsumerWidget {
   const WhatsAppConnectScreen({super.key});
 
@@ -36,11 +36,11 @@ class WhatsAppConnectScreen extends ConsumerWidget {
       backLabel: 'Agents',
       children: <Widget>[
         if (idle) ...<Widget>[
-          Text('What Build AI can see', style: text.titleSmall),
+          Text('What EZ Sales AI can see', style: text.titleSmall),
           const SizedBox(height: AppSpacing.s),
           Text(
             'Only the messages of the one number you choose. You sign in with Facebook, pick your WhatsApp Business '
-            'account and number, and allow Build AI to answer. You can pause or disconnect at any time.',
+            'account and number, and allow EZ Sales AI to answer. You can pause or disconnect at any time.',
             style: text.bodyMedium,
           ),
           const SizedBox(height: AppSpacing.l),
@@ -70,7 +70,7 @@ class WhatsAppConnectScreen extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.l),
           Text(
-            'Meta bills its own message charges directly to you. Build AI only provides the AI reply service '
+            'Meta bills its own message charges directly to you. EZ Sales AI only provides the AI reply service '
             'of your plan.',
             style: text.bodySmall?.copyWith(color: AppColors.gray500),
           ),

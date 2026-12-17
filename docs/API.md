@@ -1,4 +1,4 @@
-# Build AI public API
+# EZ Sales AI public API
 
 For a shop owner's own website or tools. It creates and updates items and stock. It never returns
 cost prices or any other shop's data.

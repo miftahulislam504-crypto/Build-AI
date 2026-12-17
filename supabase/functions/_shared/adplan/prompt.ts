@@ -8,8 +8,8 @@ import type { AdGoal, AgentCheck, BenchmarkOut, Budget, KnowledgePack, PlanLangu
 import { DIVISION_NAMES } from "./types.ts";
 
 export const GOAL_TEXT: Record<AdGoal, string> = {
-  messages_whatsapp: "Click-to-WhatsApp ads: people tap the ad and a WhatsApp chat with the shop opens. The shop's Build AI agent answers those chats and takes orders.",
-  messages_messenger: "Click-to-Messenger ads: people tap the ad and a Messenger chat with the shop's Page opens. The shop's Build AI agent answers those chats and takes orders.",
+  messages_whatsapp: "Click-to-WhatsApp ads: people tap the ad and a WhatsApp chat with the shop opens. The shop's EZ Sales AI agent answers those chats and takes orders.",
+  messages_messenger: "Click-to-Messenger ads: people tap the ad and a Messenger chat with the shop's Page opens. The shop's EZ Sales AI agent answers those chats and takes orders.",
   sales: "Sales on the shop's website: people tap the ad, land on the website and buy. This needs the Meta Pixel (and the Conversions API) on the website.",
   traffic: "Traffic: people tap the ad and visit the shop's website or Page.",
   awareness: "Awareness: as many of the right people as possible see the shop and the product (reach, video views).",

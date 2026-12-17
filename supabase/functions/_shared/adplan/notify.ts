@@ -20,13 +20,13 @@ export interface AdPlanEvent {
 export function adPlanEmail(shopName: string, title: string, ok: boolean, appLink: string): { subject: string; text: string } {
   if (ok) {
     return {
-      subject: "Build AI: your ad plan is ready",
-      text: [`Your ad plan for ${title || "your product"} (${shopName}) is ready.`, appLink ? `Open it: ${appLink}` : "Open Build AI and go to More, Ad plan.", "You can open it again any time, for free."].join("\n"),
+      subject: "EZ Sales AI: your ad plan is ready",
+      text: [`Your ad plan for ${title || "your product"} (${shopName}) is ready.`, appLink ? `Open it: ${appLink}` : "Open EZ Sales AI and go to More, Ad plan.", "You can open it again any time, for free."].join("\n"),
     };
   }
   return {
-    subject: "Build AI: your ad plan could not be made",
-    text: [`The ad plan for ${title || "your product"} (${shopName}) could not be made. No credit was used.`, appLink ? `Try again: ${appLink}` : "Open Build AI and go to More, Ad plan to try again."].join("\n"),
+    subject: "EZ Sales AI: your ad plan could not be made",
+    text: [`The ad plan for ${title || "your product"} (${shopName}) could not be made. No credit was used.`, appLink ? `Try again: ${appLink}` : "Open EZ Sales AI and go to More, Ad plan to try again."].join("\n"),
   };
 }
 

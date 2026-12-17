@@ -1,4 +1,4 @@
-# Build AI - Progress
+# EZ Sales AI - Progress
 
 Last updated: 14 Dec 2026
 
@@ -460,3 +460,30 @@ Details: `docs/phases/PHASE-2.md`.
 ## Next
 
 Phase 11 is the last phase of the plan. Before launch, in this order: run the database and function deploys of Phase 11 and the hand test (`docs/phases/PHASE-11.md`); the earlier "left for you" lists (Phases 3 to 10) still stand; then **in-app account deletion** (a small phase: Google Play requires it), the final prices, the lawyer's read of the privacy and terms drafts, and `docs/RELEASE.md`. Image embeddings for picture search (recommended: `gemini-embedding-2`, see `docs/phases/PHASE-6.md`) are a separate small step once you say yes.
+
+## Rename to EZ Sales AI and account deletion (17 Dec 2026)
+
+Written, not compiled or deployed (Flutter and the new function are untested).
+
+- Visible name is now EZ Sales AI. Internal ids are unchanged: `com.buildai.app`, Dart package `build_ai`, `bai_live_` keys, `BAI-` courier references, launcher icons.
+- New `delete-account` function and a button in Settings. Run Deploy functions.
+- Still open: image embeddings, text embedding provider, Web Push, chat summary, budget alert, CarryBee areas.
+
+## Embeddings (17 Dec 2026)
+
+Written, never run against Gemini or a database. No migration.
+
+- With no EMBEDDING_API_KEY, `gemini-embedding-2` (GEMINI_API_KEY) embeds items, knowledge and queries.
+- A customer's picture is also embedded and compared with the item text vectors (item photos are not embedded).
+- Run Deploy functions, then `supabase/optional/embed_cron.sql` if not already, so pending items get vectors.
+
+## Chat summary and budget alert (17 Dec 2026)
+
+Written, never run against Gemini or a database.
+
+- Messages older than the history window are summarised in batches of 10.
+- Email at 80% and 100% of `AI_MONTHLY_TOKEN_BUDGET` to `BUDGET_ALERT_EMAIL` (hourly `billing-worker`, needs `billing_cron.sql`). Counts chat replies only, not summaries, content or ad plans.
+- Run Deploy database, then Deploy functions.
+- Still open: Web Push, CarryBee area mapping.
+
+CarryBee area mapping is not built: the city/zone endpoints could not be confirmed. Booking works without them. Needs CarryBee's API document.

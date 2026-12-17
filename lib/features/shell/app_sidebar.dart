@@ -58,7 +58,7 @@ class AppSidebar extends StatelessWidget {
                       child: const Icon(Icons.auto_awesome, size: 20, color: AppColors.white),
                     ),
                     const SizedBox(width: AppSpacing.m),
-                    Expanded(child: Text('Build AI', style: text.titleMedium)),
+                    Expanded(child: Text('EZ Sales AI', style: text.titleMedium)),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.xl),

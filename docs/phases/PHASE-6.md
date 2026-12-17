@@ -32,12 +32,12 @@ Status: **code written, never run against Meta, WhatsApp, Gemini, a database or 
 - **Pictures and voice** (Phase 5) work on WhatsApp. WhatsApp sends a media id, not a link: the worker asks Meta for the short-lived link and downloads the file with the channel's token (`whatsapp/api.ts`, `downloadMedia`). Meta's hosts only; the token header is only ever sent to them.
 - **Owner answers** (Inbox) and order messages go out on WhatsApp too; a closed 24 hour window is explained in WhatsApp words.
 - **Display name status:** shown on the number's screen with "Meta is reviewing your display name..." or "Submit a new name in WhatsApp Manager" and a "Check again" button. It is read when connecting, on that button and on Meta's `phone_number_name_update` webhook. It does not block sending (the status can be stale); Meta refuses sends that are not allowed and the error is shown.
-- **Meta billing note** in the app (connect screen and number screen): Meta bills its own charges directly to the owner; Build AI only provides the AI reply service.
+- **Meta billing note** in the app (connect screen and number screen): Meta bills its own charges directly to the owner; EZ Sales AI only provides the AI reply service.
 
 **In the app (Flutter)**
 
 - Agents: a WhatsApp section (connect, list of numbers with the shown number).
-- Connect WhatsApp screen (what Build AI sees, which chats the AI answers, Meta billing note, wait for the browser).
+- Connect WhatsApp screen (what EZ Sales AI sees, which chats the AI answers, Meta billing note, wait for the browser).
 - The number's screen reuses the Messenger channel screen. New for WhatsApp: display name status, the mode switch, "Direct chat messages this month: X of Y" with a bar, and Meta billing note. Customer chats and chat detail are shared (`/more/agents/whatsapp/:id/...`).
 - No emoji, black and white, as before.
 
@@ -83,8 +83,8 @@ Speech to text stays on Gemini audio understanding. Google also offers a dedicat
 I checked these on 22 Nov 2026 in third-party write-ups and Meta's developer pages. Meta's own pricing page may be newer than what I could read.
 
 - From 1 Oct 2026, free-form replies in the 24 hour window are free only up to **1,000 delivered service messages per number and month**; after that they are charged. Replies in the free entry point window (ad chats) stay free. The length of that window is reported as 72 hours by some sources and up to 7 days by others: **set `WHATSAPP_FEP_WINDOW_HOURS` from Meta's pricing page**.
-- Meta's WhatsApp Business Solution Terms restrict general-purpose AI assistants; Meta has a separate pricing policy for "AI providers". Build AI's agent answers for one shop about that shop's products, which is how the plan keeps it (scope guard in Phase 2). Read the current terms and, if unsure, ask Meta, before launch.
-- Meta bills its own charges (templates, over-allowance service messages) to the owner, not through Build AI.
+- Meta's WhatsApp Business Solution Terms restrict general-purpose AI assistants; Meta has a separate pricing policy for "AI providers". EZ Sales AI's agent answers for one shop about that shop's products, which is how the plan keeps it (scope guard in Phase 2). Read the current terms and, if unsure, ask Meta, before launch.
+- Meta bills its own charges (templates, over-allowance service messages) to the owner, not through EZ Sales AI.
 
 ## Left for you
 

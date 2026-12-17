@@ -11,7 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// Check a phone number against the Build AI network before shipping.
+/// Check a phone number against the EZ Sales AI network before shipping.
 class FraudScreen extends ConsumerStatefulWidget {
   const FraudScreen({super.key});
 
@@ -93,7 +93,7 @@ class _FraudScreenState extends ConsumerState<FraudScreen> {
       onBack: () => context.go('/more'),
       children: <Widget>[
         const InlineNotice.info(
-          'Build AI shops share only how many parcels were delivered, cancelled or returned for a '
+          'EZ Sales AI shops share only how many parcels were delivered, cancelled or returned for a '
           'phone number. No names, addresses or shop names are shared. A flag is a warning for you, '
           'never a block. Your AI agent checks every order by itself.',
         ),

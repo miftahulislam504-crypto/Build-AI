@@ -79,7 +79,7 @@ class AppTopBar extends StatelessWidget {
                         child: const Icon(Icons.auto_awesome, size: 20, color: AppColors.white),
                       ),
                       const SizedBox(width: AppSpacing.s),
-                      Text('Build AI', style: text.titleMedium),
+                      Text('EZ Sales AI', style: text.titleMedium),
                     ],
                   ),
                 ),

@@ -24,7 +24,7 @@ Run **Build** (workflow). It writes `billing-config.js` and the pages into the w
 
 ## 3. Build the release
 
-Actions, **Release Android**, Run workflow, give the version (for example `1.0.0`). The build number is the run number, so every upload is higher than the last. The artifact `build-ai-release` holds the `.aab` (for Google Play) and a signed `.apk` (for a link). If the signing step stops with "does not look like Flutter's template", the Gradle file changed shape; add the release signing config by hand, as in the Flutter documentation "Sign the app".
+Actions, **Release Android**, Run workflow, give the version (for example `1.0.0`). The build number is the run number, so every upload is higher than the last. The artifact `ez-sales-ai-release` holds the `.aab` (for Google Play) and a signed `.apk` (for a link). If the signing step stops with "does not look like Flutter's template", the Gradle file changed shape; add the release signing config by hand, as in the Flutter documentation "Sign the app".
 
 ## 4. Google Play Console
 

@@ -19,7 +19,7 @@ keytool -genkeypair -v \
   -alias androiddebugkey \
   -storepass android -keypass android \
   -keyalg RSA -keysize 2048 -validity 36500 \
-  -dname "CN=Android Debug,O=Build AI,C=BD"
+  -dname "CN=Android Debug,O=EZ Sales AI,C=BD"
 
 echo
 echo "--- Fingerprints (for your records) ---"

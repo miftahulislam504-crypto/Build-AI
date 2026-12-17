@@ -94,7 +94,7 @@ class BillingScreen extends ConsumerWidget {
           )
         else
           const InlineNotice.info(
-            'Plans and extra messages are bought on the Build AI website. '
+            'Plans and extra messages are bought on the EZ Sales AI website. '
             'Sign in there with the same account as this app.',
           ),
       ],

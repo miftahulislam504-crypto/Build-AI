@@ -31,7 +31,7 @@ keytool -genkeypair -v \
   -alias "$ALIAS" \
   -storepass "$PASS" -keypass "$PASS" \
   -keyalg RSA -keysize 2048 -validity 36500 \
-  -dname "CN=Build AI,O=Build AI,C=BD"
+  -dname "CN=EZ Sales AI,O=EZ Sales AI,C=BD"
 
 echo
 echo "--- Fingerprints (for your records) ---"

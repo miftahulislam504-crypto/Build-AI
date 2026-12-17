@@ -11,7 +11,7 @@ class SetupRequiredApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Build AI',
+      title: 'EZ Sales AI',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       home: Builder(

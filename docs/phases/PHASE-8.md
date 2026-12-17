@@ -6,7 +6,7 @@ Status: **code written, never run against a database, Supabase Vault or Flutter.
 
 **One shared record of parcel outcomes per phone number** (`supabase/migrations/20261124000000_fraud_network.sql`)
 
-- Every Build AI shop adds to it, and anyone can read it as **numbers only**: delivered, cancelled, returned, and a flag.
+- Every EZ Sales AI shop adds to it, and anyone can read it as **numbers only**: delivered, cancelled, returned, and a flag.
 - **Hashing.** A phone number is normalized (`+8801XXXXXXXXX`, the same rule as the AI and the orders) and turned into an **HMAC-SHA256** hash with a secret key. The shop id and order id are hashed the same way. The key is a random value the migration creates **inside Supabase Vault** (`fraud_hash_secret`); it never leaves the database and is not in git. *Plan deviation:* the plan says "server secret"; here it is a Vault secret, not a function secret, because the hash is computed inside the database trigger (see below).
 - **Tables** (`fraud_settings`, `fraud_signals`, `fraud_events`, `fraud_lookups`, `fraud_appeals`): row level security on, no policy, no grant. Only database functions and the Edge Function (service role) touch them. `fraud_signals` and `fraud_events` have no column that could hold a phone number, name, address, plain shop id or plain order id.
 - **What gets reported.** A database trigger on `orders.status` sees every road to delivered, cancelled or returned (the app's status buttons, courier tracking, manual moves), so `set_order_status` and `courier_apply_status` are untouched. The trigger can never stop an order from moving: its own errors are only warnings.
@@ -48,7 +48,7 @@ Status: **code written, never run against a database, Supabase Vault or Flutter.
 
 **The AI agent** (small changes, existing code reused)
 
-- `AiDb.getNetworkRisk(phone)` asks the network through the database. `assessRisk` has a new reason, `network_flagged`: a flagged number sends the AI's order to **Needs review** with the reason "Other Build AI shops had cancelled parcels from this number. Check before you ship." (for the owner only).
+- `AiDb.getNetworkRisk(phone)` asks the network through the database. `assessRisk` has a new reason, `network_flagged`: a flagged number sends the AI's order to **Needs review** with the reason "Other EZ Sales AI shops had cancelled parcels from this number. Check before you ship." (for the owner only).
 - `check_phone_risk` also reports it to the model, with an instruction never to tell the customer. The model never gets the numbers behind a flag. The system prompt has one new rule: never mention risk checks, flags or other shops to a customer.
 - **Fail open:** if the network is off, the number is not valid or the database fails, the check returns nothing and the order carries on exactly as before.
 

@@ -57,8 +57,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
         runtime.email,
         {
           to,
-          subject: "Build AI: test alert",
-          text: "This is a test alert from Build AI. When the app is closed, questions from your AI agent will arrive like this.",
+          subject: "EZ Sales AI: test alert",
+          text: "This is a test alert from EZ Sales AI. When the app is closed, questions from your AI agent will arrive like this.",
         },
         (url, init) => fetch(url, init),
       );

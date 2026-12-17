@@ -140,7 +140,7 @@ class _CustomerDetailScreenState extends ConsumerState<CustomerDetailScreen> {
         if (c.networkFlagged) ...<Widget>[
           const SizedBox(height: AppSpacing.m),
           InlineNotice.info(
-            'Other Build AI shops had parcels to this number cancelled '
+            'Other EZ Sales AI shops had parcels to this number cancelled '
             '(${c.networkCancelled} cancelled, ${c.networkDelivered} delivered, ${c.networkReturned} returned). '
             'This is a warning, not a block. New orders from your AI agent for this number wait in Needs review.',
           ),

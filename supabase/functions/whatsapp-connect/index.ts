@@ -53,7 +53,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   try {
     if (req.method === "GET") {
       const nonce = new URL(req.url).searchParams.get("n") ?? "";
-      if (!NONCE.test(nonce)) return json(200, { ok: false, error: "This link is not valid. Go back to the Build AI app and start again." });
+      if (!NONCE.test(nonce)) return json(200, { ok: false, error: "This link is not valid. Go back to the EZ Sales AI app and start again." });
       const config = await getSignupPageConfig(deps, nonce);
       if (!config.ok) return json(200, config);
       return json(200, {
@@ -73,7 +73,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
     const str = (key: string, max: number) => (typeof body[key] === "string" ? (body[key] as string).slice(0, max) : null);
     const nonce = str("n", 80) ?? "";
-    if (!NONCE.test(nonce)) return json(200, { ok: false, error: "This link is not valid. Go back to the Build AI app and start again." });
+    if (!NONCE.test(nonce)) return json(200, { ok: false, error: "This link is not valid. Go back to the EZ Sales AI app and start again." });
     const result = await completeWhatsAppSignup(deps, nonce, {
       event: str("event", 60) ?? "",
       code: str("code", 2000),

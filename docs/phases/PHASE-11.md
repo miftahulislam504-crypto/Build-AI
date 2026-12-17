@@ -5,7 +5,7 @@ Status: **code written, never run against a database, bKash, Supabase, Vercel, G
 ## What you decided, and what I did with it
 
 - **Payment gateway: bKash with the transaction ID (TrxID).** No bKash API, no merchant agreement needed. The owner sends money to your bKash number, then types the TrxID and the number they sent from on the billing page.
-- **Plans and packs: already in the plan (M13).** The prices are the draft ones (Starter 399, Growth 1,199, Pro 2,999, Scale 7,999; packs 300 for 299, 1,000 for 999, 3,000 for 2,799). You can change every price and limit in the Admin screen. The two screenshots you sent show another product's plans (Slate, Graphite, Obsidian, Diamond): I used only their **layout** for the "All plans, side by side" table (black header, one column per plan, the feature names stay while it scrolls, zebra rows), with Build AI's own plans and **black checkmarks instead of red** (the plan allows black, white and grey only).
+- **Plans and packs: already in the plan (M13).** The prices are the draft ones (Starter 399, Growth 1,199, Pro 2,999, Scale 7,999; packs 300 for 299, 1,000 for 999, 3,000 for 2,799). You can change every price and limit in the Admin screen. The two screenshots you sent show another product's plans (Slate, Graphite, Obsidian, Diamond): I used only their **layout** for the "All plans, side by side" table (black header, one column per plan, the feature names stay while it scrolls, zebra rows), with EZ Sales AI's own plans and **black checkmarks instead of red** (the plan allows black, white and grey only).
 
 ## What was built
 

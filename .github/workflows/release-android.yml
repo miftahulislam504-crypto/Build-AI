@@ -71,8 +71,8 @@ jobs:
           flutter build appbundle --release --build-name="${{ inputs.version_name }}" --build-number="${{ github.run_number }}" "${DEFINES[@]}"
           flutter build apk --release --build-name="${{ inputs.version_name }}" --build-number="${{ github.run_number }}" "${DEFINES[@]}"
           mkdir -p dist
-          cp build/app/outputs/bundle/release/app-release.aab "dist/build-ai-${{ inputs.version_name }}-${{ github.run_number }}.aab"
-          cp build/app/outputs/flutter-apk/app-release.apk "dist/build-ai-${{ inputs.version_name }}-${{ github.run_number }}.apk"
+          cp build/app/outputs/bundle/release/app-release.aab "dist/ez-sales-ai-${{ inputs.version_name }}-${{ github.run_number }}.aab"
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/ez-sales-ai-${{ inputs.version_name }}-${{ github.run_number }}.apk"
 
       - name: Remove the key from the runner
         if: always()
@@ -80,6 +80,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: build-ai-release
+          name: ez-sales-ai-release
           path: dist/*
           retention-days: 90

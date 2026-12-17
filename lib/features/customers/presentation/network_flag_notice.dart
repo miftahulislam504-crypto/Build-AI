@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The text of the warning. A flag is a warning for the owner, never a block.
 const String networkFlagWarning =
-    'Other Build AI shops had parcels to this number cancelled or returned. '
+    'Other EZ Sales AI shops had parcels to this number cancelled or returned. '
     'This is a warning, not a block. Check with the customer before you ship.';
 
 /// Shows the fraud network's warning for the customer of an order, when the network flags the number.

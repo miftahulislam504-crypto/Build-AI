@@ -2,6 +2,7 @@ import 'package:build_ai/core/constants/business_types.dart';
 import 'package:build_ai/core/theme/tokens.dart';
 import 'package:build_ai/core/utils/dhaka_time.dart';
 import 'package:build_ai/core/widgets/app_button.dart';
+import 'package:build_ai/core/widgets/confirm_dialog.dart';
 import 'package:build_ai/core/widgets/inline_notice.dart';
 import 'package:build_ai/core/widgets/key_value_row.dart';
 import 'package:build_ai/core/widgets/screen_scaffold.dart';
@@ -37,6 +38,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await ref.read(authRepositoryProvider).signOut();
     } finally {
       if (mounted) setState(() => _signingOut = false);
+    }
+  }
+
+  Future<void> _deleteAccount() async {
+    final sure = await confirmDialog(
+      context,
+      title: 'Delete account?',
+      message: 'Your shop, products, orders, customers and chats will be deleted. This cannot be undone.',
+      confirmLabel: 'Delete',
+    );
+    if (!sure || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final auth = ref.read(authRepositoryProvider);
+    try {
+      await ref.read(supabaseClientProvider).functions.invoke('delete-account', body: <String, String>{'confirm': 'DELETE'});
+      await auth.signOut();
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(
+        content: Text('Could not delete. Disconnect Messenger and WhatsApp first, then try again.'),
+      ));
     }
   }
 
@@ -300,6 +321,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             loading: _signingOut,
             onPressed: _signOut,
           ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(onPressed: _deleteAccount, child: const Text('Delete account')),
         ),
       ],
     );

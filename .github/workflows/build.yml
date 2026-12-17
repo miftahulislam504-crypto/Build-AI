@@ -66,11 +66,11 @@ jobs:
           mapfile -t DEFINES < <(bash tools/dart_defines.sh)
           flutter build apk --release --build-number="${{ github.run_number }}" "${DEFINES[@]}"
           mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk "dist/build-ai-${{ github.run_number }}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/ez-sales-ai-${{ github.run_number }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: build-ai-apk
+          name: ez-sales-ai-apk
           path: dist/*.apk
           retention-days: 30
 
@@ -117,7 +117,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: build-ai-web
+          name: ez-sales-ai-web
           path: build/web
           retention-days: 30
 

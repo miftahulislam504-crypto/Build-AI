@@ -268,7 +268,7 @@ class _ChannelScreenState extends ConsumerState<ChannelScreen> {
       ),
       const SizedBox(height: AppSpacing.m),
       Text(
-        'Meta bills its own message charges directly to you. Build AI only provides the AI reply service of your plan.',
+        'Meta bills its own message charges directly to you. EZ Sales AI only provides the AI reply service of your plan.',
         style: text.bodySmall?.copyWith(color: AppColors.gray500),
       ),
       const SizedBox(height: AppSpacing.l),
