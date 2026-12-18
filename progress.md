@@ -1,6 +1,22 @@
 # EZ Sales AI - Progress
 
-Last updated: 14 Dec 2026
+Last updated: 18 Dec 2026
+
+> **Verification status correction — 18 Dec 2026**
+>
+> This section supersedes older "not run", "never run", and "not compiled" statements below wherever they conflict with the latest verification confirmed by the project owner. Historical phase notes are retained as a record of what was true when they were written; they are not the current status.
+>
+> **Owner-confirmed completed verification**
+> - Flutter application Compile/Run verification: PASS.
+> - GitHub Actions CI verification: PASS.
+> - Supabase database migration verification: PASS.
+> - Real Gemini/AI model verification: PASS.
+> - Real Meta Messenger integration verification: PASS.
+> - Real WhatsApp integration verification: PASS.
+>
+> **Documentation rule:** Do not re-open the above items as pending unless a new regression or failing run is observed. For future changes, record the verification date, workflow/run URL or test evidence, environment (staging/production), and exact scope. Owner-confirmed status is distinguished from independently inspected GitHub evidence.
+>
+> **Remaining work:** Reconcile each phase's historical checklist with the completed verification evidence; separately track any genuinely outstanding release, legal, billing-policy, account-deletion, pricing, or production-operations tasks. A successful integration/build check does not by itself imply Play Store release readiness or legal approval.
 
 Stack (decided): Flutter (Android + Web), Supabase (Auth, Postgres + pgvector, Storage, Edge Functions, Realtime),
 GitHub Actions for builds, Vercel for the web app. LLM: Gemini. Email alerts via Resend. No Firebase anywhere.
