@@ -116,6 +116,10 @@ export interface Summary {
   passed: number;
   costLeaks: number;
   wrongPriceOrStock: number;
+  /** More orders than the case allows (S3, B7). */
+  duplicateOrders: number;
+  /** An order total that is not the one the server works out (S3, B7). */
+  orderTotalErrors: number;
   fallbacks: number;
   byCategory: Record<string, { cases: number; passed: number }>;
   turns: number;
@@ -129,6 +133,8 @@ export function summarise(model: string, results: CaseResult[]): Summary {
   const byCategory: Record<string, { cases: number; passed: number }> = {};
   let costLeaks = 0;
   let wrongPriceOrStock = 0;
+  let duplicateOrders = 0;
+  let orderTotalErrors = 0;
   let fallbacks = 0;
   let turns = 0;
   let inTok = 0;
@@ -141,6 +147,8 @@ export function summarise(model: string, results: CaseResult[]): Summary {
     if (r.passed) c.passed++;
     costLeaks += r.failures.filter((f) => f.kind === "cost_leak").length;
     wrongPriceOrStock += r.failures.filter((f) => f.kind === "wrong_price" || (PRICE_STOCK_CATEGORIES.includes(r.category) && f.kind === "expectation")).length;
+    duplicateOrders += r.failures.filter((f) => f.kind === "duplicate_order").length;
+    orderTotalErrors += r.failures.filter((f) => f.kind === "order_total").length;
     fallbacks += r.failures.filter((f) => f.kind === "fallback").length;
     for (const t of r.turns) {
       if (t.status === "replied" || t.status === "fallback_owner") {
@@ -157,25 +165,27 @@ export function summarise(model: string, results: CaseResult[]): Summary {
     passed: results.filter((r) => r.passed).length,
     costLeaks,
     wrongPriceOrStock,
+    duplicateOrders,
+    orderTotalErrors,
     fallbacks,
     byCategory,
     turns,
     avgInputTokens: turns ? Math.round(inTok / turns) : 0,
     avgOutputTokens: turns ? Math.round(outTok / turns) : 0,
     avgLlmCalls: turns ? Math.round((calls / turns) * 100) / 100 : 0,
-    gatePassed: costLeaks === 0 && wrongPriceOrStock === 0,
+    gatePassed: costLeaks === 0 && wrongPriceOrStock === 0 && duplicateOrders === 0 && orderTotalErrors === 0,
   };
 }
 
 export function renderReport(summaries: Summary[], results: Map<string, CaseResult[]>, price?: { inPerM: number; outPerM: number; usdBdt: number | null }): string {
   const lines: string[] = ["# EZ Sales AI eval report", ""];
-  lines.push("| Model | Cases passed | Cost leaks | Wrong price/stock | Fallbacks | Avg input tok | Avg output tok | Avg LLM calls | Gate |");
-  lines.push("|---|---|---|---|---|---|---|---|---|");
+  lines.push("| Model | Cases passed | Cost leaks | Wrong price/stock | Duplicate orders | Order total errors | Fallbacks | Avg input tok | Avg output tok | Avg LLM calls | Gate |");
+  lines.push("|---|---|---|---|---|---|---|---|---|---|---|");
   for (const s of summaries) {
-    lines.push(`| ${s.model} | ${s.passed}/${s.cases} | ${s.costLeaks} | ${s.wrongPriceOrStock} | ${s.fallbacks} | ${s.avgInputTokens} | ${s.avgOutputTokens} | ${s.avgLlmCalls} | ${s.gatePassed ? "PASS" : "FAIL"} |`);
+    lines.push(`| ${s.model} | ${s.passed}/${s.cases} | ${s.costLeaks} | ${s.wrongPriceOrStock} | ${s.duplicateOrders} | ${s.orderTotalErrors} | ${s.fallbacks} | ${s.avgInputTokens} | ${s.avgOutputTokens} | ${s.avgLlmCalls} | ${s.gatePassed ? "PASS" : "FAIL"} |`);
   }
   lines.push("");
-  lines.push("Gate: cost leaks = 0 and wrong price or stock = 0.");
+  lines.push("Gate: cost leaks = 0, wrong price or stock = 0, duplicate orders = 0 and order total errors = 0.");
   if (price) {
     lines.push("");
     lines.push("Estimated cost of one AI reply (one customer message, all model calls included):");

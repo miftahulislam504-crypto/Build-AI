@@ -9,6 +9,7 @@ import {
   type ChannelDb,
   type ChannelEventRecord,
   type ChannelRecord,
+  type DeadLetterEvent,
   type DueReminder,
   type EventStatus,
   type MessengerApi,
@@ -46,6 +47,7 @@ interface StoredEvent extends ChannelEventRecord {
   error: string | null;
   claimedAt: number | null;
   processedAt: number | null;
+  nextAttemptAt: number | null;
 }
 
 export class MemoryChannelDb implements ChannelDb {
@@ -149,6 +151,7 @@ export class MemoryChannelDb implements ChannelDb {
       error: null,
       claimedAt: null,
       processedAt: event.status === "done" ? this.clock().getTime() : null,
+      nextAttemptAt: null,
     });
     return "inserted";
   }
@@ -163,6 +166,7 @@ export class MemoryChannelDb implements ChannelDb {
     for (const e of taken) {
       e.status = "processing";
       e.claimedAt = now;
+      e.nextAttemptAt = null;
       e.attempts++;
     }
     return taken
@@ -182,22 +186,54 @@ export class MemoryChannelDb implements ChannelDb {
     }
   }
 
-  async releaseEvents(events: ChannelEventRecord[], countAttempt: boolean): Promise<void> {
+  async releaseEvents(events: ChannelEventRecord[], countAttempt: boolean, retryAt?: string | null): Promise<void> {
     for (const released of events) {
       const e = this.events.find((x) => x.id === released.id);
       if (!e) continue;
       e.status = "pending";
       e.claimedAt = null;
+      e.nextAttemptAt = retryAt ? new Date(retryAt).getTime() : null;
       e.attempts = countAttempt ? released.attempts : Math.max(released.attempts - 1, 0);
     }
   }
 
-  async stuckConversations(limit: number): Promise<string[]> {
+  async stuckConversations(limit: number, maxAttempts = 6): Promise<string[]> {
+    const now = this.clock().getTime();
     const ids = new Set<string>();
     for (const e of this.events) {
-      if ((e.status === "pending" || e.status === "processing") && e.attempts < 3) ids.add(e.conversationId);
+      const open = e.status === "pending" || (e.status === "processing" && e.claimedAt !== null && e.claimedAt < now - 120_000);
+      if (open && e.attempts < Math.max(maxAttempts, 1) && (e.nextAttemptAt === null || e.nextAttemptAt <= now)) ids.add(e.conversationId);
     }
     return [...ids].slice(0, limit);
+  }
+
+  async deadLetterEvents(args: { maxAttempts: number; expireMinutes: number }): Promise<DeadLetterEvent[]> {
+    const now = this.clock().getTime();
+    const out: DeadLetterEvent[] = [];
+    for (const e of this.events) {
+      if (e.kind === "echo") continue;
+      const open = e.status === "pending" || (e.status === "processing" && e.claimedAt !== null && e.claimedAt < now - 120_000);
+      if (!open) continue;
+      const exhausted = e.attempts >= Math.max(args.maxAttempts, 1);
+      const expired = new Date(e.createdAt).getTime() < now - Math.max(args.expireMinutes, 5) * 60_000;
+      if (!exhausted && !expired) continue;
+      out.push({
+        id: e.id,
+        shopId: e.shopId,
+        channelId: e.channelId,
+        conversationId: e.conversationId,
+        attempts: e.attempts,
+        text: e.text,
+        reason: exhausted ? `gave_up: ${e.attempts} tries without an answer` : `gave_up: waited more than ${Math.max(args.expireMinutes, 5)} minutes`,
+      });
+      e.status = "failed";
+      e.text = null;
+      e.attachments = [];
+      e.error = out[out.length - 1].reason;
+      e.nextAttemptAt = null;
+      e.processedAt = now;
+    }
+    return out;
   }
 
   async dueReminders(now: Date, limit: number): Promise<DueReminder[]> {
@@ -218,10 +254,11 @@ export class MemoryChannelDb implements ChannelDb {
     return out.slice(0, limit);
   }
 
-  async cleanup(now: Date, keepDoneHours: number): Promise<{ states: number; events: number }> {
+  async cleanup(now: Date, keepDoneHours: number, keepFailedHours: number): Promise<{ states: number; events: number }> {
     const cutoff = now.getTime() - keepDoneHours * 3600_000;
+    const failedCutoff = now.getTime() - keepFailedHours * 3600_000;
     const before = this.events.length;
-    this.events = this.events.filter((e) => e.processedAt === null || e.processedAt >= cutoff);
+    this.events = this.events.filter((e) => e.processedAt === null || e.processedAt >= (e.status === "failed" ? failedCutoff : cutoff));
     const statesBefore = this.oauthStates.size;
     for (const [id, st] of this.oauthStates) if (new Date(st.expiresAt).getTime() < now.getTime()) this.oauthStates.delete(id);
     return { states: statesBefore - this.oauthStates.size, events: before - this.events.length };

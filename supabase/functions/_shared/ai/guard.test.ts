@@ -81,8 +81,42 @@ test("draft totals are allowed", () => {
   assert.equal(check("মোট ২৯০০ টাকা, সাথে ডেলিভারি ৬০ টাকা।", { draft, toolResults: [] }).ok, true);
 });
 
-test("numbers from earlier approved replies are allowed", () => {
-  assert.equal(check("আগে বলা দাম ১৪৫০ টাকা।", { toolResults: [], priorAssistantTexts: ["দাম ১৪৫০ টাকা"] }).ok, true);
+test("a size or quantity from an earlier approved reply is still allowed", () => {
+  assert.equal(check("আগে বলা ৪২ সাইজ আছে।", { toolResults: [], priorAssistantTexts: ["৪২ সাইজ আছে"] }).ok, true);
+});
+
+// R-01: the customer's own number is not a source for a price.
+test("a price the customer suggested is not confirmed", () => {
+  const result = check("জি, পাঞ্জাবির দাম ৯০০ টাকা।", { toolResults: [], customerTexts: ["panjabi ta 900 taka to?"] });
+  assert.equal(result.ok, false);
+  assert.equal(result.failures[0].code, "number_not_grounded");
+});
+
+test("a price the customer suggested passes only when a tool returned it this turn", () => {
+  const tool = { items: [{ name: "Panjabi", price: 900 }] };
+  assert.equal(check("জি, পাঞ্জাবির দাম ৯০০ টাকা।", { toolResults: [tool], customerTexts: ["900 taka to?"] }).ok, true);
+});
+
+// R-02: an old price in the chat history is not a source either.
+test("an old price from an earlier reply is not repeated as current", () => {
+  const result = check("পাঞ্জাবির দাম ১২০০ টাকা।", { toolResults: [], priorAssistantTexts: ["পাঞ্জাবির দাম ১২০০ টাকা।"] });
+  assert.equal(result.ok, false);
+  assert.match(result.failures[0].detail, /earlier reply/);
+});
+
+test("prices are found by currency marks and by price words", () => {
+  for (const reply of ["মূল্য ৯০০", "৳900 only", "Price: 900", "900 Tk", "total 900"]) {
+    assert.equal(check(reply, { toolResults: [] }).ok, false, reply);
+  }
+});
+
+test("a count after a price word is not taken for a price", () => {
+  assert.equal(check("মোট ২টা পণ্য আছে।", { toolResults: [{ stock: 2 }] }).ok, true);
+});
+
+test("subtotal plus delivery is accepted from the order draft", () => {
+  const draft = { lines: [{ itemId: "i", name: "Panjabi", quantity: 2, unitPrice: 1450 }] };
+  assert.equal(check("মোট ২৯৬০ টাকা।", { toolResults: [], draft: draft as never }).ok, true);
 });
 
 test("owner answer numbers are allowed", () => {

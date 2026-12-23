@@ -6,7 +6,7 @@
 // Same steps as the Messenger webhook: check the signature on the raw body, read the events, let the
 // ingest step decide what may be stored (pause, schedule, limits, blocks and the WhatsApp mode rules stop
 // messages here), answer 200 fast, then let the worker run the AI turn after the response has gone out.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { safeEqual, verifyMetaSignature } from "../_shared/channels/crypto.ts";
 import { createChannelRuntime } from "../_shared/channels/runtime.ts";
 import { processConversation } from "../_shared/channels/worker.ts";
@@ -14,6 +14,8 @@ import { plain } from "../_shared/http.ts";
 import { refreshWhatsAppInfo } from "../_shared/whatsapp/connect.ts";
 import { ingestWhatsApp } from "../_shared/whatsapp/ingest.ts";
 import { parseWhatsAppPayload } from "../_shared/whatsapp/webhook.ts";
+import { safeError } from "../_shared/log.ts";
+import { noteSecurityEvent } from "../_shared/ops/security_events.ts";
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined;
 
@@ -43,6 +45,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   // The signature covers the exact bytes Meta sent, so read the body as text first.
   const raw = await req.text();
   if (!(await verifyMetaSignature(raw, req.headers.get("x-hub-signature-256"), appSecret))) {
+    noteSecurityEvent(createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } }), "bad_signature", "whatsapp-webhook");
     return plain(401, "Bad signature.");
   }
 
@@ -50,6 +53,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
   try {
     body = JSON.parse(raw);
   } catch {
+    // A signed body that is not JSON: nothing to do and nothing to retry. Counted, never printed (C1).
+    console.log(JSON.stringify({ rejected: "invalid_json", bytes: raw.length }));
     return plain(200, "Ignored.");
   }
   const parsed = parseWhatsAppPayload(body);
@@ -78,11 +83,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
     );
   } catch (error) {
     // A 500 makes Meta try again later. Stored events are deduplicated, so a retry is safe.
-    console.error("whatsapp-webhook: ingest failed", error instanceof Error ? error.message : error);
+    console.error("whatsapp-webhook: ingest failed", safeError(error));
     return plain(500, "Try again.");
   }
   // Counts only. Message text and customer numbers are never logged.
-  console.log(JSON.stringify({ events: parsed.events.length, stored: result.stored, silenced: result.silenced, skipped: result.skipped }));
+  console.log(JSON.stringify({ events: parsed.events.length, ignored: parsed.ignored, stored: result.stored, silenced: result.silenced, skipped: result.skipped }));
 
   const work: Array<Promise<unknown>> = [];
 
@@ -93,7 +98,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         for (const channel of await runtime.wa.listWabaChannels(wabaId)) {
           await refreshWhatsAppInfo({ wa: runtime.wa, api: runtime.whatsapp!, getToken: runtime.getToken }, channel);
         }
-      })().catch((error) => console.error("whatsapp-webhook: name refresh failed", error instanceof Error ? error.message : error)),
+      })().catch((error) => console.error("whatsapp-webhook: name refresh failed", safeError(error))),
     );
   }
 
@@ -105,7 +110,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       for (const id of result.conversationIds) {
         work.push(
           processConversation(deps, id).catch((error) => {
-            console.error("whatsapp-webhook: worker failed", error instanceof Error ? error.message : error);
+            console.error("whatsapp-webhook: worker failed", safeError(error));
           }),
         );
       }

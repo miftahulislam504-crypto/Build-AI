@@ -9,6 +9,7 @@ import {
   type CourierAdapter,
   type CourierProvider,
   type HttpFetch,
+  type PathaoRefreshGate,
   type PathaoTokens,
   type ProviderInfo,
 } from "./types.ts";
@@ -121,6 +122,7 @@ export interface AdapterDeps {
 export interface PathaoHooks {
   tokens?: PathaoTokens | null;
   onTokens?: (tokens: PathaoTokens) => Promise<void> | void;
+  refreshGate?: PathaoRefreshGate;
 }
 
 export function createAdapter(
@@ -141,7 +143,7 @@ export function createAdapter(
     case "steadfast":
       return createSteadfastAdapter(options);
     case "pathao":
-      return createPathaoAdapter({ ...options, tokens: pathao.tokens ?? null, onTokens: pathao.onTokens });
+      return createPathaoAdapter({ ...options, tokens: pathao.tokens ?? null, onTokens: pathao.onTokens, refreshGate: pathao.refreshGate });
     case "redx":
       return createRedxAdapter(options);
     case "paperfly":

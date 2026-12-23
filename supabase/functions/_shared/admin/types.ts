@@ -1,6 +1,7 @@
 // The Admin screens' server side (M15): for the operator only. Everything here reads or changes data that
 // shops never see. The AI trace shows what the AI did (tools, checks, tokens), never what was said.
 import type { BillingSettings, PaymentRecord, ShopBilling } from "../billing/types.ts";
+import type { OpsProblem } from "../ops/usage_alert.ts";
 
 export interface AdminOverview {
   pendingPayments: number;
@@ -134,6 +135,14 @@ export interface LogEntry {
   detail: Record<string, unknown>;
 }
 
+/** The Admin health screen (I3). `problems` is null when the checks could not run. */
+export interface OpsView {
+  checkedAt: string | null;
+  problems: OpsProblem[] | null;
+  /** Counts per part of the system; see admin_ops_snapshot(). */
+  snapshot: Record<string, unknown>;
+}
+
 export type PlanPatch = Partial<Omit<PlanRow, "id">>;
 export type PackPatch = Partial<Omit<PackRow, "id">>;
 export type SettingsPatch = Partial<BillingSettings>;
@@ -141,6 +150,7 @@ export type SettingsPatch = Partial<BillingSettings>;
 export interface AdminDb {
   isAdmin(userId: string): Promise<boolean>;
   overview(): Promise<AdminOverview>;
+  opsView(): Promise<OpsView>;
   listPayments(status: string, limit: number): Promise<PaymentRecord[]>;
   findShops(query: string, limit: number): Promise<ShopRow[]>;
   shopDetail(shopId: string): Promise<ShopDetail | null>;

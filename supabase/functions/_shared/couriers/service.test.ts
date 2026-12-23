@@ -444,13 +444,30 @@ test("sync: a courier that drops a parcel before pickup frees the order instead 
   assert.deepEqual(env.db.stockReturned, []);
 });
 
-test("sync: cancelled on a parcel already in transit cancels the order and gives the stock back", async () => {
+test("sync: R-18 cancelled on a parcel already in transit is only a request; the stock stays out until it comes back", async () => {
+  const env = await bookedSteadfast({ status: 200, delivery_status: "cancelled" });
+  env.db.order("o1").status = "in_transit";
+  const first = await syncParcel(env.deps, (await env.db.getOrder(SHOP, "o1"))!);
+  assert.equal(first.changed, true);
+  assert.equal(env.db.order("o1").status, "in_transit");
+  assert.deepEqual(env.db.stockReturned, []);
+  assert.deepEqual(env.events.map((e) => e.kind), ["cancel_requested"]);
+  // The courier repeats itself: no second line in the history, no second email.
+  const second = await syncParcel(env.deps, (await env.db.getOrder(SHOP, "o1"))!);
+  assert.equal(second.changed, false);
+  assert.deepEqual(env.events.map((e) => e.kind), ["cancel_requested"]);
+  assert.equal(env.db.events.filter((e) => e.kind === "status" && e.from === "in_transit" && e.to === "in_transit").length, 1);
+});
+
+test("sync: R-18 the parcel then comes back: the order is returned and the stock goes back once", async () => {
   const env = await bookedSteadfast({ status: 200, delivery_status: "cancelled" });
   env.db.order("o1").status = "in_transit";
   await syncParcel(env.deps, (await env.db.getOrder(SHOP, "o1"))!);
-  assert.equal(env.db.order("o1").status, "cancelled");
+  assert.deepEqual(env.db.stockReturned, []);
+  const result = await env.db.applyStatus("o1", "returned", "Steadfast: Returned to you");
+  assert.equal(result, "moved");
+  assert.equal(env.db.order("o1").status, "returned");
   assert.deepEqual(env.db.stockReturned, ["o1"]);
-  assert.deepEqual(env.events.map((e) => e.kind), ["cancelled"]);
 });
 
 test("sync: a repeat or a late word never moves an order backwards", async () => {

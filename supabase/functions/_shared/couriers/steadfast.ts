@@ -9,6 +9,7 @@ import {
   type ConnectResult,
   CourierError,
   type CourierAdapter,
+  type ParcelLookup,
   type ParcelRef,
   type ParcelRequest,
   type ParcelResult,
@@ -75,7 +76,7 @@ export function createSteadfastAdapter(options: AdapterOptions): CourierAdapter 
           const reason = errorMessage(response);
           throw new CourierError("validation", reason ? `Steadfast did not accept the parcel: ${reason}` : "Steadfast did not accept the parcel data.");
         }
-        throw failure(response, NAME, "book the parcel");
+        throw failure(response, NAME, "book the parcel", { write: true });
       }
       const consignment = pick(response.data, "consignment");
       const id = str(pick(consignment, "consignment_id")) ?? str(deepFind(response.data, ["consignment_id"]));
@@ -86,8 +87,36 @@ export function createSteadfastAdapter(options: AdapterOptions): CourierAdapter 
       return { consignmentId: id, trackingCode: tracking, statusRaw: raw, statusLabel: mapped.label, deliveryFee: null };
     },
 
+    /**
+     * Steadfast documents a status look-up by the invoice we sent (our reference). The answer holds the delivery
+     * status only, no consignment id, so a parcel found this way is saved with the reference as its id and later
+     * checks use the same look-up (see getStatus). { found: false } only for a clear 404.
+     */
+    async findByReference(reference: string): Promise<ParcelLookup> {
+      const response = await requestJson(options.fetch, `${base}/status_by_invoice/${encodeURIComponent(reference)}`, {
+        method: "GET",
+        headers: headers(),
+        courier: NAME,
+        retry: true,
+        sleep: options.sleep,
+      });
+      const inner = numOrNull(pick(response.data, "status"));
+      // "No such parcel" counts only when it is a JSON answer of the API itself: a 404 page of a gateway proves nothing.
+      if (isRecord(response.data) && (response.status === 404 || (response.ok && inner === 404))) return { found: false };
+      if (!response.ok) throw failure(response, NAME, "look up the parcel");
+      const raw = str(pick(response.data, "delivery_status"));
+      if (raw === null || (inner !== null && inner >= 400)) {
+        throw new CourierError("unexpected", `Steadfast gave no clear answer about ${reference}. Look in your Steadfast panel.`);
+      }
+      const mapped = steadfastStatus(raw);
+      return { found: true, parcel: { consignmentId: reference, trackingCode: reference, statusRaw: raw, statusLabel: mapped.label, deliveryFee: null } };
+    },
+
     async getStatus(ref: ParcelRef): Promise<ParcelStatus> {
-      const response = await requestJson(options.fetch, `${base}/status_by_cid/${encodeURIComponent(ref.consignmentId)}`, {
+      // A parcel found by reference has no numeric consignment id: ask by the invoice then.
+      const byInvoice = !/^\d+$/.test(ref.consignmentId);
+      const path = byInvoice ? `status_by_invoice/${encodeURIComponent(ref.consignmentId)}` : `status_by_cid/${encodeURIComponent(ref.consignmentId)}`;
+      const response = await requestJson(options.fetch, `${base}/${path}`, {
         method: "GET",
         headers: headers(),
         courier: NAME,

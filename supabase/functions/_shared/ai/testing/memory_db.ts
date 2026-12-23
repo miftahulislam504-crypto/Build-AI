@@ -9,11 +9,13 @@ import type {
   ConversationRecord,
   ItemRecord,
   KnowledgeHit,
+  MessageDelivery,
   MessageRole,
   NewOrder,
   OrderNotice,
   OwnerQuestionInput,
   OwnerQuestionRecord,
+  PendingReply,
   ShopContext,
   StoredMessage,
 } from "../types.ts";
@@ -45,7 +47,7 @@ function contains(haystack: string | null | undefined, needle: string): boolean 
 export interface MemoryDbSeed {
   shop: ShopContext;
   items?: ItemRecord[];
-  knowledge?: Array<{ question: string; answer: string }>;
+  knowledge?: Array<{ question: string; answer: string; approved?: boolean }>;
   /** Plan limit per day; null means no plan. */
   dailyLimit?: number | null;
   credits?: number;
@@ -54,12 +56,12 @@ export interface MemoryDbSeed {
 export class MemoryDb implements AiDb {
   shop: ShopContext;
   items: ItemRecord[];
-  knowledge: Array<{ question: string; answer: string }>;
+  knowledge: Array<{ question: string; answer: string; approved?: boolean }>;
   dailyLimit: number | null;
   credits: number;
 
   conversations = new Map<string, ConversationRecord>();
-  messages: Array<StoredMessage & { conversationId: string; shopId: string; meta: Record<string, unknown> }> = [];
+  messages: Array<StoredMessage & { conversationId: string; shopId: string; meta: Record<string, unknown>; externalKey?: string | null }> = [];
   questions: OwnerQuestionRecord[] = [];
   orders: Array<NewOrder & { id: string; orderNo: number; createdAt: string; ownerNotifiedAt: string | null }> = [];
   runs: AiRunLog[] = [];
@@ -198,8 +200,15 @@ export class MemoryDb implements AiDb {
     return all.slice(-limit).map((m) => ({ id: m.id, role: m.role, text: m.text, createdAt: m.createdAt }));
   }
 
-  async addMessage(args: { conversationId: string; shopId: string; role: MessageRole; text: string; meta?: Record<string, unknown> }): Promise<StoredMessage> {
+  async addMessage(
+    args: { conversationId: string; shopId: string; role: MessageRole; text: string; meta?: Record<string, unknown>; externalKey?: string },
+  ): Promise<StoredMessage> {
+    if (args.externalKey) {
+      const same = this.messages.find((m) => m.conversationId === args.conversationId && m.externalKey === args.externalKey);
+      if (same) return { id: same.id, role: same.role, text: same.text, createdAt: same.createdAt };
+    }
     const record = {
+      externalKey: args.externalKey ?? null,
       id: this.id("msg"),
       role: args.role,
       text: args.text,
@@ -210,6 +219,37 @@ export class MemoryDb implements AiDb {
     };
     this.messages.push(record);
     return { id: record.id, role: record.role, text: record.text, createdAt: record.createdAt };
+  }
+
+  async setMessageDelivery(messageId: string, delivery: MessageDelivery): Promise<void> {
+    const message = this.messages.find((m) => m.id === messageId);
+    if (!message) return;
+    message.meta = {
+      ...message.meta,
+      delivery: delivery.state,
+      delivery_attempts: delivery.attempts ?? message.meta.delivery_attempts ?? 0,
+      delivery_next_at: delivery.nextAt ?? null,
+      delivery_error: delivery.error ?? null,
+    };
+  }
+
+  async countAssistantReplies(conversationId: string, sinceIso: string): Promise<number> {
+    return this.messages.filter((m) => m.conversationId === conversationId && m.role === "assistant" && m.createdAt >= sinceIso).length;
+  }
+
+  async listPendingReplies(limit: number): Promise<PendingReply[]> {
+    return this.messages
+      .filter((m) => m.meta.delivery === "pending")
+      .slice(0, limit)
+      .map((m) => ({
+        messageId: m.id,
+        shopId: m.shopId,
+        conversationId: m.conversationId,
+        text: m.text,
+        createdAt: m.createdAt,
+        attempts: Number(m.meta.delivery_attempts ?? 0),
+        nextAt: (m.meta.delivery_next_at as string | null) ?? null,
+      }));
   }
 
   async searchItems(shopId: string, query: string, _embedding: number[] | null, limit: number): Promise<ItemRecord[]> {
@@ -232,20 +272,24 @@ export class MemoryDb implements AiDb {
   async searchKnowledge(shopId: string, query: string, _embedding: number[] | null, limit: number): Promise<KnowledgeHit[]> {
     if (shopId !== this.shop.id) return [];
     return this.knowledge
-      .map((k) => ({ ...k, score: Math.max(similarity(k.question, query), contains(k.question, query) ? 0.6 : 0) }))
+      .filter((k) => k.approved !== false)
+      .map((k) => ({ question: k.question, answer: k.answer, score: Math.max(similarity(k.question, query), contains(k.question, query) ? 0.6 : 0) }))
       .filter((k) => k.score > 0.2)
       .sort((a, b) => b.score - a.score)
       .slice(0, limit);
   }
 
   async listKnowledge(shopId: string, limit: number): Promise<KnowledgeHit[]> {
-    return shopId === this.shop.id ? this.knowledge.slice(0, limit).map((k) => ({ ...k })) : [];
+    return shopId === this.shop.id ? this.knowledge.filter((k) => k.approved !== false).slice(0, limit).map((k) => ({ question: k.question, answer: k.answer })) : [];
   }
 
-  async addKnowledge(args: { shopId: string; question: string; answer: string }): Promise<boolean> {
-    if (this.knowledge.some((k) => k.question === args.question && k.answer === args.answer)) return false;
-    this.knowledge.push({ question: args.question, answer: args.answer });
-    return true;
+  async addKnowledge(args: { shopId: string; question: string; answer: string }): Promise<"saved" | "duplicate" | "needs_review"> {
+    const norm = (q: string) => q.toLowerCase().replace(/\s+/g, " ").replace(/[?？]+$/u, "").trim();
+    const same = this.knowledge.filter((k) => norm(k.question) === norm(args.question));
+    if (same.some((k) => k.answer.trim() === args.answer.trim())) return "duplicate";
+    const conflict = same.length > 0;
+    this.knowledge.push({ question: args.question, answer: args.answer, approved: !conflict });
+    return conflict ? "needs_review" : "saved";
   }
 
   async createOwnerQuestion(input: OwnerQuestionInput): Promise<OwnerQuestionRecord> {
@@ -293,7 +337,11 @@ export class MemoryDb implements AiDb {
     return this.questions.filter((q) => q.status === "open").slice(0, limit).map((q) => ({ ...q }));
   }
 
-  async createOrder(order: NewOrder): Promise<{ id: string; orderNo: number }> {
+  async createOrder(order: NewOrder): Promise<{ id: string; orderNo: number; existing?: boolean }> {
+    if (order.idempotencyKey) {
+      const same = this.orders.find((o) => o.shopId === order.shopId && o.idempotencyKey === order.idempotencyKey);
+      if (same) return { id: same.id, orderNo: same.orderNo, existing: true };
+    }
     const id = this.id("ord");
     const orderNo = this.orders.length + 1;
     this.orders.push({ ...order, id, orderNo, createdAt: this.clock().toISOString(), ownerNotifiedAt: null });

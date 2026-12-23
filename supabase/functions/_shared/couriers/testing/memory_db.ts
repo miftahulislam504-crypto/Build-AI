@@ -4,6 +4,9 @@ import {
   type AccountInput,
   type AccountPatch,
   type AttachInput,
+  type AttemptCheck,
+  type AttemptDetail,
+  type AttemptOutcome,
   type CourierAccount,
   type CourierDb,
   type CourierOrder,
@@ -27,6 +30,22 @@ export interface MemoryEvent {
   note: string;
 }
 
+/** One row of courier_booking_attempts (20261221000000_courier_hardening.sql). */
+export interface MemoryAttempt {
+  id: string;
+  orderId: string;
+  shopId: string;
+  provider: CourierProvider;
+  reference: string;
+  status: "started" | AttemptOutcome;
+  codAmount: number;
+  weightGrams: number;
+  errorKind: string | null;
+  httpStatus: number | null;
+  note: string | null;
+  ackAt: string | null;
+}
+
 export class MemoryCourierDb implements CourierDb {
   accounts: CourierAccount[] = [];
   secrets = new Map<string, string>();
@@ -34,6 +53,13 @@ export class MemoryCourierDb implements CourierDb {
   events: MemoryEvent[] = [];
   /** Orders that gave their stock back (cancel or return). */
   stockReturned: string[] = [];
+  /** Orders with a cancel request (R-18): a cancel for a parcel that is in transit waits for the parcel to come back. */
+  cancelRequests = new Set<string>();
+  attempts: MemoryAttempt[] = [];
+  /** account id -> who holds the token renewal lease and until when (ms). */
+  leases = new Map<string, { holder: string; until: number }>();
+  /** Counts the calls to leaseTry that were refused, so tests can see the others waiting. */
+  leaseRefusals = 0;
   private nextId = 1;
   /** Makes the next attach fail, to test a parcel that could not be saved. */
   failNextAttach = false;
@@ -61,6 +87,7 @@ export class MemoryCourierDb implements CourierDb {
       bookedAt: null,
       syncedAt: null,
       attempts: 0,
+      syncFailures: 0,
       ...partial,
     };
     this.orders.set(order.id, order);
@@ -116,6 +143,29 @@ export class MemoryCourierDb implements CourierDb {
   async deleteAccount(accountId: string): Promise<void> {
     this.accounts = this.accounts.filter((a) => a.id !== accountId);
     this.secrets.delete(accountId);
+    this.leases.delete(accountId);
+  }
+
+  async leaseTry(accountId: string, holder: string, seconds: number): Promise<boolean> {
+    if (!this.secrets.has(accountId)) return false;
+    const current = this.leases.get(accountId);
+    const nowMs = this.now().getTime();
+    if (current && current.until >= nowMs && current.holder !== holder) {
+      this.leaseRefusals += 1;
+      return false;
+    }
+    this.leases.set(accountId, { holder, until: nowMs + Math.min(Math.max(seconds, 1), 120) * 1000 });
+    return true;
+  }
+
+  async leaseRelease(accountId: string, holder: string): Promise<void> {
+    if (this.leases.get(accountId)?.holder === holder) this.leases.delete(accountId);
+  }
+
+  async saveSecretIf(accountId: string, expected: string, ciphertext: string): Promise<boolean> {
+    if (this.secrets.get(accountId) !== expected) return false;
+    this.secrets.set(accountId, ciphertext);
+    return true;
   }
 
   async getOrder(shopId: string, orderId: string): Promise<CourierOrder | null> {
@@ -152,6 +202,86 @@ export class MemoryCourierDb implements CourierDb {
       order.courierStatusLabel = null;
       order.syncedAt = null;
     }
+  }
+
+  async attemptStart(orderId: string, provider: CourierProvider, reference: string, sent: { codAmount: number; weightGrams: number }): Promise<string> {
+    const order = this.order(orderId);
+    if (order.courierStatus !== "booking" || order.courierProvider !== provider) {
+      throw new Error("The booking of this order is no longer open.");
+    }
+    const attempt: MemoryAttempt = {
+      id: `att-${this.nextId++}`,
+      orderId,
+      shopId: order.shopId,
+      provider,
+      reference,
+      status: "started",
+      codAmount: sent.codAmount,
+      weightGrams: sent.weightGrams,
+      errorKind: null,
+      httpStatus: null,
+      note: null,
+      ackAt: null,
+    };
+    this.attempts.push(attempt);
+    return attempt.id;
+  }
+
+  async attemptFinish(attemptId: string, outcome: AttemptOutcome, detail: AttemptDetail = {}): Promise<boolean> {
+    const attempt = this.attempts.find((a) => a.id === attemptId);
+    if (!attempt || (attempt.status !== "started" && attempt.status !== "unknown")) return false;
+    attempt.status = outcome;
+    attempt.errorKind = detail.errorKind ?? null;
+    attempt.httpStatus = detail.httpStatus ?? null;
+    attempt.note = detail.note ? detail.note.slice(0, 200) : null;
+    return true;
+  }
+
+  private openAttempt(shopId: string, orderId: string): MemoryAttempt | null {
+    const open = this.attempts.filter((a) => a.orderId === orderId && a.shopId === shopId && (a.status === "started" || a.status === "unknown"));
+    return open.length > 0 ? open[open.length - 1] : null;
+  }
+
+  async attemptCheck(shopId: string, orderId: string): Promise<AttemptCheck> {
+    const order = this.orders.get(orderId);
+    if (!order || order.shopId !== shopId) return { state: "clear" };
+    if (order.consignmentId !== null) {
+      for (const a of this.attempts) if (a.orderId === orderId && (a.status === "started" || a.status === "unknown")) a.status = "succeeded";
+      return { state: "clear" };
+    }
+    if (order.courierStatus === "booking" && order.syncedAt !== null && Date.parse(order.syncedAt) > this.now().getTime() - 5 * 60_000) {
+      return { state: "running" };
+    }
+    const open = this.openAttempt(shopId, orderId);
+    if (!open) return { state: "clear" };
+    if (open.status === "started") {
+      open.status = "unknown";
+      open.note = open.note ?? "no outcome was recorded";
+    }
+    return {
+      state: "unknown",
+      attemptId: open.id,
+      provider: open.provider,
+      reference: open.reference,
+      codAmount: open.codAmount,
+      weightGrams: open.weightGrams,
+      ackAt: open.ackAt,
+    };
+  }
+
+  async attemptAck(shopId: string, orderId: string): Promise<string | null> {
+    const open = this.openAttempt(shopId, orderId);
+    if (!open) return null;
+    const nowMs = this.now().getTime();
+    if (open.ackAt === null || Date.parse(open.ackAt) < nowMs - 15 * 60_000) open.ackAt = new Date(nowMs).toISOString();
+    return open.ackAt;
+  }
+
+  async syncFailed(orderId: string): Promise<void> {
+    const order = this.order(orderId);
+    if (order.consignmentId === null) return;
+    order.syncedAt = this.now().toISOString();
+    order.syncFailures = Math.min(order.syncFailures + 1, 10);
   }
 
   async attach(orderId: string, input: AttachInput): Promise<CourierOrder> {
@@ -200,6 +330,7 @@ export class MemoryCourierDb implements CourierDb {
     if (order.consignmentId === null) return false;
     const changed = raw !== null && raw.trim() !== "" && order.courierStatus !== raw;
     order.syncedAt = this.now().toISOString();
+    if (raw !== null && raw.trim() !== "") order.syncFailures = 0;
     if (changed) {
       order.courierStatus = raw;
       order.courierStatusLabel = label ?? raw;
@@ -208,20 +339,30 @@ export class MemoryCourierDb implements CourierDb {
     return changed;
   }
 
-  async applyStatus(orderId: string, status: string, note: string): Promise<"moved" | "skipped"> {
+  async applyStatus(orderId: string, status: string, note: string): Promise<"moved" | "held" | "skipped"> {
     const order = this.order(orderId);
     if (order.status === status || !(FLOW[order.status] ?? []).includes(status)) return "skipped";
+    if (status === "cancelled" && order.status === "in_transit") {
+      if (this.cancelRequests.has(orderId)) return "skipped";
+      this.cancelRequests.add(orderId);
+      this.events.push({ orderId, kind: "status", from: order.status, to: order.status, note });
+      return "held";
+    }
+    if (status === "delivered") this.cancelRequests.delete(orderId);
     if (status === "cancelled" || status === "returned") this.stockReturned.push(orderId);
     this.events.push({ orderId, kind: "status", from: order.status, to: status, note });
     order.status = status;
     return "moved";
   }
 
-  async dueParcels(limit: number, checkedBefore: string, bookedAfter: string): Promise<CourierOrder[]> {
+  async dueParcels(limit: number, pollMinutes: number, bookedAfter: string): Promise<CourierOrder[]> {
+    const nowMs = this.now().getTime();
+    // The same rule as courier_due_parcels: the wait doubles with every failed check, at most 6 hours.
+    const waitMs = (failures: number) => Math.max(pollMinutes, Math.min(pollMinutes * 2 ** Math.min(failures, 4), 360)) * 60_000;
     return [...this.orders.values()]
       .filter((o) =>
         o.consignmentId !== null && ["booked", "in_transit"].includes(o.status) && o.bookedAt !== null &&
-        o.bookedAt > bookedAfter && (o.syncedAt === null || o.syncedAt < checkedBefore)
+        o.bookedAt > bookedAfter && (o.syncedAt === null || Date.parse(o.syncedAt) < nowMs - waitMs(o.syncFailures))
       )
       .sort((a, b) => (a.syncedAt ?? "").localeCompare(b.syncedAt ?? ""))
       .slice(0, limit)

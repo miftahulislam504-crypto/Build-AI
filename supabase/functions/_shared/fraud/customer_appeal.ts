@@ -11,6 +11,7 @@ import { normalizeBdPhone, toAsciiDigits } from "../ai/text.ts";
 import { CONTACT_MAX, MESSAGE_MAX } from "./service.ts";
 import type { SmsSender } from "./sms.ts";
 import type { FraudDb } from "./types.ts";
+import { safeError } from "../log.ts";
 
 export type AppealCode = "invalid_phone" | "not_available" | "busy" | "bad_code" | "limit" | "message" | "error";
 
@@ -82,7 +83,7 @@ export async function startCustomerAppeal(
       },
     };
   } catch (error) {
-    console.error("fraud appeal:", safeMessage(error));
+    console.error("fraud appeal:", safeError(error));
     return { answer: refuse("error"), deliver: null };
   }
 }
@@ -107,7 +108,7 @@ export async function submitCustomerAppeal(
     const map = { invalid: "invalid_phone", not_ready: "not_available", code: "bad_code", limit: "limit" } as const;
     return refuse(map[result.reason]);
   } catch (error) {
-    console.error("fraud appeal:", safeMessage(error));
+    console.error("fraud appeal:", safeError(error));
     return refuse("error");
   }
 }

@@ -7,6 +7,7 @@
 import type { MediaResolution, MediaUsage, TurnMedia } from "../ai/types.ts";
 import type { ChannelAttachment } from "../channels/types.ts";
 import { type DownloadResult, downloadMedia, SUPPORTED_IMAGE_MIMES } from "./fetch.ts";
+import { checkAudio, checkImage } from "./inspect.ts";
 import { analysePicture } from "./picture.ts";
 import { emptyUsage, type MediaDeps, type PictureOutcome, type VoiceOutcome } from "./types.ts";
 import { transcribeVoice } from "./voice.ts";
@@ -76,6 +77,19 @@ export function pictureNotes(outcome: PictureOutcome): Notes {
         hint:
           `[Picture: the photo is not a product${outcome.summary ? ` (${quoted(outcome.summary)})` : ""}. If it seems to show a problem with an order the customer received, call ask_owner with reason complaint. Otherwise politely say you can only help with the shop's products and orders, and ask what they need.]`,
       };
+    case "unclear":
+      return {
+        line: outcome.reason === "too_small" ? "[Picture] Too small to see." : "[Picture] Too unclear to see.",
+        hint:
+          "[Picture: the photo is too small or unclear to tell what the product is. Politely ask the customer to send a clearer, closer photo, or to write what they want. " +
+          "Do not guess what it shows and do not call ask_owner for this.]",
+      };
+    case "multiple":
+      return {
+        line: "[Picture] Several different products in one photo.",
+        hint:
+          "[Picture: the photo shows several different products. Ask the customer which one they mean, or to send one photo per product. Do not guess and do not call ask_owner for this.]",
+      };
     case "failed":
       return {
         line: "[Picture] Could not be opened.",
@@ -90,12 +104,12 @@ export function voiceNotes(outcome: VoiceOutcome): Notes {
       const parts: string[] = [];
       if (outcome.confidence === "medium") {
         parts.push(
-          "[Voice message: some words were unclear. If a product, size, quantity or address matters for the answer, confirm it with the customer before you act on it.]",
+          "[Voice message: some words were unclear. If a product, variant (size or colour), quantity, name, phone number or address matters for the answer, confirm it with the customer in writing before you act on it. An order is not submitted from this message.]",
         );
       }
       if (outcome.hasNumbers) {
         parts.push(
-          "[Voice message: it contains numbers, and numbers heard in a voice message can be wrong. Before you use a phone number or quantity from it, repeat it to the customer and ask them to confirm it in writing.]",
+          "[Voice message: it contains numbers, and numbers heard in a voice message can be wrong. Before you use a phone number, address detail or quantity from it, repeat it to the customer and ask them to confirm it in writing. An order is not submitted from this message: wait for their written reply.]",
         );
       }
       return {
@@ -108,6 +122,12 @@ export function voiceNotes(outcome: VoiceOutcome): Notes {
         line: "[Voice message] Could not be understood.",
         hint:
           "[Voice message: the system could not understand it. Politely ask the customer to say it again more slowly, or to write their message. Do not guess what they said.]",
+      };
+    case "too_long":
+      return {
+        line: "[Voice message] Too long to open.",
+        hint:
+          `[Voice message: it is longer than the assistant listens to (about ${outcome.max} seconds). Politely ask the customer to send a shorter voice message, or to write what they want. Do not guess what they said.]`,
       };
     case "failed":
       return {
@@ -152,6 +172,15 @@ export function createMediaResolver(deps: MediaDeps): MediaResolver {
       log(`picture type not supported: ${downloaded.mime ?? "unknown"}`);
       return { outcome: { kind: "failed", reason: `unsupported_image:${downloaded.mime ?? "unknown"}` }, tooLarge: false };
     }
+    // S4: a broken or tiny picture is answered here, without paying for a model call.
+    const inspected = checkImage(downloaded.bytes, downloaded.mime, config);
+    if (!inspected.ok) {
+      log(`picture not opened: ${inspected.reason}`);
+      return {
+        outcome: inspected.reason === "too_small" ? { kind: "unclear", reason: "too_small" } : { kind: "failed", reason: "malformed_image" },
+        tooLarge: false,
+      };
+    }
     const result = await analysePicture(deps, shopId, { bytes: downloaded.bytes, mime: downloaded.mime });
     usage.inputTokens += result.usage.inputTokens;
     usage.outputTokens += result.usage.outputTokens;
@@ -170,6 +199,14 @@ export function createMediaResolver(deps: MediaDeps): MediaResolver {
     if (!downloaded.mime) {
       log("voice type not recognised");
       return { kind: "failed", reason: "unknown_audio_type" };
+    }
+    // S4: the length is read from the file header. A long, short or broken file costs no model call.
+    const inspected = checkAudio(downloaded.bytes, downloaded.mime, config);
+    if (!inspected.ok) {
+      log(`voice not opened: ${inspected.reason}`);
+      if (inspected.reason === "too_long") return { kind: "too_long", seconds: inspected.seconds, max: config.maxAudioSeconds };
+      if (inspected.reason === "too_short") return { kind: "unclear", heard: "" };
+      return { kind: "failed", reason: "malformed_audio" };
     }
     const result = await transcribeVoice(deps, { bytes: downloaded.bytes, mime: downloaded.mime });
     usage.inputTokens += result.usage.inputTokens;
@@ -202,6 +239,8 @@ export function createMediaResolver(deps: MediaDeps): MediaResolver {
           let skippedPictures = 0;
           let skippedVoices = 0;
           let unopened = false;
+          // S4: set when a voice message may have been misheard in a way that matters for an order.
+          let needsWrittenConfirmation = false;
 
           // In the order the customer sent them.
           for (const attachment of all) {
@@ -223,6 +262,7 @@ export function createMediaResolver(deps: MediaDeps): MediaResolver {
               }
               voices++;
               const outcome = await openVoice(attachment, usage, context.download);
+              if (outcome.kind === "transcript" && (outcome.confidence !== "high" || outcome.hasNumbers)) needsWrittenConfirmation = true;
               const notes = voiceNotes(outcome);
               lines.push(notes.line);
               if (notes.hint) hints.push(notes.hint);
@@ -247,6 +287,7 @@ export function createMediaResolver(deps: MediaDeps): MediaResolver {
             hint: hints.length > 0 ? hints.join("\n") : null,
             usage,
             labels,
+            needsWrittenConfirmation,
           };
         },
       };

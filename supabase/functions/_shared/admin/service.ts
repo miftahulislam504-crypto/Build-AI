@@ -112,6 +112,9 @@ async function run(deps: AdminDeps, adminId: string, body: Record<string, unknow
     case "overview":
       return ok({ overview: await admin.overview() });
 
+    case "ops":
+      return ok({ ops: await admin.opsView() });
+
     // ---- payments ----
     case "payments": {
       const status = pick(body["status"], PAYMENT_FILTERS, "pending");

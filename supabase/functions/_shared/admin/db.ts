@@ -16,6 +16,8 @@ import type {
   SeasonRow,
   ShopRow,
 } from "./types.ts";
+import { safeError } from "../log.ts";
+import { collectHealth } from "../ops/health.ts";
 
 // deno-lint-ignore no-explicit-any
 type Client = any;
@@ -103,6 +105,16 @@ export function createSupabaseAdminDb(sb: Client, billing: BillingDb): AdminDb {
         count(sb, "ai_runs", (q) => q.gte("created_at", since).eq("status", "error")),
       ]);
       return { pendingPayments, openAppeals, shops, shopsWithPlan, runs24h, runErrors24h };
+    },
+
+    async opsView() {
+      const [health, snapshot] = await Promise.all([collectHealth(sb), sb.rpc("admin_ops_snapshot")]);
+      if (snapshot.error) fail("Could not read the system health", snapshot.error);
+      return {
+        checkedAt: health?.checked_at ?? null,
+        problems: health ? health.problems : null,
+        snapshot: (snapshot.data ?? {}) as Record<string, unknown>,
+      };
     },
 
     async listPayments(status, limit) {
@@ -255,12 +267,12 @@ export function createSupabaseAdminDb(sb: Client, billing: BillingDb): AdminDb {
     },
 
     async runSummary() {
+      // Counted in the database. The old way read the first rows and tallied them here, and the API returns at most
+      // 1000 rows, so a busy day came out too low.
       const since = new Date(Date.now() - 86_400_000).toISOString();
-      const { data, error } = await sb.from("ai_runs").select("status").gte("created_at", since).limit(5000);
+      const { data, error } = await sb.rpc("ai_run_summary", { p_since: since });
       if (error) fail("Could not read the AI runs", error);
-      const tally = new Map<string, number>();
-      for (const row of data ?? []) tally.set(str(row.status), (tally.get(str(row.status)) ?? 0) + 1);
-      return [...tally.entries()].map(([status, n]) => ({ status, count: n })).sort((a, b) => b.count - a.count);
+      return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({ status: str(row["status"]), count: num(row["runs"]) }));
     },
 
     async listSeasons(): Promise<SeasonRow[]> {
@@ -315,7 +327,7 @@ export function createSupabaseAdminDb(sb: Client, billing: BillingDb): AdminDb {
         admin_id: entry.adminId, action: entry.action, shop_id: entry.shopId, detail: entry.detail,
       });
       // A failed log line must not undo a change that was already made.
-      if (error) console.error("admin log failed:", error.message?.slice(0, 120));
+      if (error) console.error("admin log failed:", safeError(error, 120));
     },
   };
 }

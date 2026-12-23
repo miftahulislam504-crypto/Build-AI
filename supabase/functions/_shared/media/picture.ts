@@ -23,6 +23,8 @@ export const DESCRIBE_SYSTEM = [
   '- "summary": one short English sentence saying what the main object is.',
   '- "search_queries": for kind "product", 2 to 4 short words a shop would use for this item: English, Bengali script and Banglish (Bengali in Latin letters). Examples: ["panjabi", "পাঞ্জাবি", "punjabi"]. Use the item type, not the colour. Empty list for other kinds.',
   '- "visible_text": short text printed on the product or its label, or "".',
+  '- "quality": "poor" when you cannot tell what the main product is because the picture is blurry, very dark, cut off or too far away; otherwise "good". Do not say "poor" just because the product is plain.',
+  '- "product_count": how many clearly different products the picture shows as the subject: 1 for one product (also several of the same design or colours of one design), 2 or more when it shows different products side by side (for example a shirt and a bag). 0 when it shows no product.',
 ].join("\n");
 
 export const COMPARE_SYSTEM = [
@@ -141,6 +143,12 @@ export async function analysePicture(
     const kindRaw = jsonString(description.kind, 40).toLowerCase();
     if (kindRaw === "payment_screenshot") return done({ kind: "payment" });
     if (kindRaw !== "product") return done({ kind: "other", summary });
+
+    // S4 (plan B4, B7): a picture that cannot be read is not matched by guessing, and one that shows several
+    // different products is not matched to one of them. Both cost no search and no second model call.
+    if (jsonString(description.quality, 20).toLowerCase() === "poor") return done({ kind: "unclear", reason: "poor_quality" });
+    const productCount = asNumber(description.product_count);
+    if (productCount !== null && productCount >= 2) return done({ kind: "multiple" });
 
     // 2. Search
     let queries = jsonStringList(description.search_queries, 4, 60);

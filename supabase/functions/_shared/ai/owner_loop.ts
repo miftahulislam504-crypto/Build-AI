@@ -15,7 +15,14 @@ export interface OwnerLoopDeps {
 }
 
 export type OwnerAnswerResult =
-  | { status: "answered"; message: string; saved: boolean }
+  | {
+    status: "answered";
+    message: string;
+    /** The answer was saved and the AI uses it from now on. */
+    saved: boolean;
+    /** The shop already had a different answer to this question: the new one is saved but waits for the owner's decision (S3, B6). */
+    needsReview?: boolean;
+  }
   | { status: "expired" }
   | { status: "not_found" }
   | { status: "not_open"; current: OwnerQuestionRecord["status"] }
@@ -151,11 +158,14 @@ export async function answerOwnerQuestion(
   await db.updateOwnerQuestion(question.id, { status: "answered", answer, answeredAt: now.toISOString() });
 
   let saved = false;
+  let needsReview = false;
   if (args.remember && question.reason === "unknown_info") {
     // The answer is already sent and recorded. Saving it as knowledge is a bonus and must not fail
     // the request (the knowledge table limits a question to 500 characters).
     try {
-      saved = await db.addKnowledge({ shopId: shop.id, question: question.question.slice(0, 500), answer });
+      const outcome = await db.addKnowledge({ shopId: shop.id, question: question.question.slice(0, 500), answer });
+      saved = outcome === "saved";
+      needsReview = outcome === "needs_review";
     } catch (_error) {
       saved = false;
     }
@@ -175,7 +185,7 @@ export async function answerOwnerQuestion(
     latencyMs: 0,
   });
 
-  return { status: "answered", message, saved };
+  return needsReview ? { status: "answered", message, saved, needsReview } : { status: "answered", message, saved };
 }
 
 export async function dismissOwnerQuestion(

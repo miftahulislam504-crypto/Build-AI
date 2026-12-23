@@ -7,11 +7,12 @@
 //
 // Set the callback URLs in the Meta app dashboard (docs/META_SETUP.md). The signature is checked
 // with the app secret, so only Meta can trigger a deletion.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { handleDataDeletion } from "../_shared/channels/connect.ts";
 import { parseSignedRequest } from "../_shared/channels/crypto.ts";
 import { createChannelRuntime } from "../_shared/channels/runtime.ts";
 import { json, plain } from "../_shared/http.ts";
+import { safeError } from "../_shared/log.ts";
 
 Deno.serve(async (req: Request): Promise<Response> => {
   const env = (name: string) => Deno.env.get(name);
@@ -69,7 +70,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       confirmation_code: result.code,
     });
   } catch (error) {
-    console.error("meta-data-deletion failed", error instanceof Error ? error.message : error);
+    console.error("meta-data-deletion failed", safeError(error));
     return plain(500, "Try again.");
   }
 });

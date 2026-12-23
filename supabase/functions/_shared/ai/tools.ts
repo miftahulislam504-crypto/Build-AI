@@ -1,6 +1,7 @@
 // The six tools the model can call. Every executor is bound to one shop and one conversation by the
 // server: ids and prices never come from the model's arguments. Tool results contain no cost prices
 // because the AI code never reads them.
+import { withDeadline } from "../timeouts.ts";
 import type { AiConfig } from "./config.ts";
 import {
   assessRisk,
@@ -140,6 +141,8 @@ export interface TurnState {
   newOrder: OrderNotice | null;
   toolResults: unknown[];
   toolNames: string[];
+  /** The total of the summary submit_order returned for the customer to confirm this turn (S3, B3). */
+  summaryTotal: number | null;
 }
 
 export interface ToolContext {
@@ -152,11 +155,16 @@ export interface ToolContext {
   now: Date;
   customerMessage: string;
   customerMessageId: string;
+  /**
+   * True when a voice message in this turn was only partly clear or has numbers (S4, plan B4). A confirmation that
+   * arrived like that is not accepted by submit_order: the customer must confirm in writing.
+   */
+  writtenConfirmationNeeded?: boolean;
   state: TurnState;
 }
 
 export function newTurnState(draft: OrderDraft): TurnState {
-  return { draft: { ...draft }, ownerQuestions: [], orderId: null, orderPlaced: false, newOrder: null, toolResults: [], toolNames: [] };
+  return { draft: { ...draft }, ownerQuestions: [], orderId: null, orderPlaced: false, newOrder: null, toolResults: [], toolNames: [], summaryTotal: null };
 }
 
 type Args = Record<string, unknown>;
@@ -173,8 +181,15 @@ function availability(stock: number | null): string {
   return stock <= 0 ? "out_of_stock" : "in_stock";
 }
 
-function presentItem(item: ItemRecord): Result {
-  return {
+const DAY_MS = 86_400_000;
+
+/**
+ * What the AI is shown about one item. Besides the price and stock it gets the time the item was last changed
+ * (S3, B1): a stock number nobody touched for staleStockDays is marked as possibly out of date, and an item with
+ * several variants is marked so that the AI asks which one before it names a price or stock.
+ */
+function presentItem(item: ItemRecord, now: Date, staleStockDays: number): Result {
+  const out: Result = {
     id: item.id,
     name: item.name,
     type: item.type,
@@ -190,7 +205,20 @@ function presentItem(item: ItemRecord): Result {
       availability: availability(v.stock ?? null),
     })),
     attributes: item.attributes,
+    updated_at: item.updatedAt ?? null,
   };
+  if (item.variants.length > 1) {
+    out.choose_variant = true; // do not give one final price or stock for the item before the customer picks a variant
+  }
+  const tracksStock = item.stock !== null || item.variants.some((v) => v.stock !== null && v.stock !== undefined);
+  if (staleStockDays > 0 && tracksStock && item.updatedAt) {
+    const ageDays = Math.floor((now.getTime() - new Date(item.updatedAt).getTime()) / DAY_MS);
+    if (Number.isFinite(ageDays) && ageDays >= staleStockDays) {
+      out.stock_may_be_outdated = true;
+      out.stock_age_days = ageDays;
+    }
+  }
+  return out;
 }
 
 async function searchItems(args: Args, ctx: ToolContext): Promise<Result> {
@@ -218,7 +246,7 @@ async function searchItems(args: Args, ctx: ToolContext): Promise<Result> {
     .filter((item) => (item.score ?? 0) >= ctx.config.searchMinScore)
     .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
     .slice(0, ctx.config.searchLimit)
-    .map(presentItem);
+    .map((item) => presentItem(item, ctx.now, ctx.config.staleStockDays));
 
   if (results.length === 0) {
     return {
@@ -226,7 +254,16 @@ async function searchItems(args: Args, ctx: ToolContext): Promise<Result> {
       note: "Nothing matched. Try other spellings once. If it is still not found, tell the customer you could not find it, and use ask_owner if they want it.",
     };
   }
-  return { results };
+  const result: Result = { results, checked_at: ctx.now.toISOString() };
+  const notes: string[] = [];
+  if (results.some((r) => r.choose_variant === true)) {
+    notes.push("An item with choose_variant=true has several variants: ask the customer which one before you say one price or one stock number for it.");
+  }
+  if (results.some((r) => r.stock_may_be_outdated === true)) {
+    notes.push("An item with stock_may_be_outdated=true: nobody has updated its stock for a long time. Do not promise it is available; say you will confirm, and use ask_owner if the customer wants to order it.");
+  }
+  if (notes.length > 0) result.note = notes.join(" ");
+  return result;
 }
 
 async function getKnowledge(args: Args, ctx: ToolContext): Promise<Result> {
@@ -353,6 +390,7 @@ async function updateOrderDraft(args: Args, ctx: ToolContext): Promise<Result> {
   if (changed) {
     draft.status = "collecting";
     draft.awaitingAfterMessageId = null;
+    ctx.state.summaryTotal = null; // a summary shown before this change is out of date
     ctx.state.draft = draft;
     await persistDraft(ctx);
   }
@@ -400,9 +438,11 @@ async function submitOrder(args: Args, ctx: ToolContext): Promise<Result> {
   if (!confirmed) {
     ctx.state.draft = { ...draft, status: "awaiting_confirmation", awaitingAfterMessageId: ctx.customerMessageId };
     await persistDraft(ctx);
+    const summary = buildSummary(ctx.state.draft, ctx.shop.deliveryCharge);
+    ctx.state.summaryTotal = summary.total; // the reply must show this total (guard, S3 B3)
     return {
       status: "awaiting_customer_confirmation",
-      summary: buildSummary(ctx.state.draft, ctx.shop.deliveryCharge),
+      summary,
       instruction:
         "Show this summary to the customer and ask them to confirm. Do not call submit_order with customer_confirmed=true until the customer confirms in their next message.",
     };
@@ -413,6 +453,13 @@ async function submitOrder(args: Args, ctx: ToolContext): Promise<Result> {
   }
   if (draft.awaitingAfterMessageId === ctx.customerMessageId) {
     return { error: "The customer has not answered the summary yet. Show it and wait for their reply." };
+  }
+  if (ctx.writtenConfirmationNeeded === true) {
+    return {
+      error:
+        "The customer's reply came as a voice message that may have been misheard (partly unclear, or with numbers). Do not submit the order from it. " +
+        "Repeat the summary and ask the customer to confirm in writing, for example \"yes\" or \"confirm\", then wait for their reply.",
+    };
   }
 
   // Risk checks run on the server whether or not the model asked for them.
@@ -454,9 +501,11 @@ async function submitOrder(args: Args, ctx: ToolContext): Promise<Result> {
     status: needsReview ? "needs_review" : "pending",
     reviewReason: needsReview ? reviewReasonText(reasons) : null,
     note: draft.note ?? null,
+    // The same confirming message never makes a second order, even if this turn runs again (R-05).
+    idempotencyKey: ctx.customerMessageId ? `ai:${ctx.conversation.id}:${ctx.customerMessageId}` : null,
   });
 
-  if (needsReview) {
+  if (needsReview && !order.existing) {
     const owner = await ctx.db.createOwnerQuestion({
       shopId: ctx.shop.id,
       conversationId: ctx.conversation.id,
@@ -469,9 +518,11 @@ async function submitOrder(args: Args, ctx: ToolContext): Promise<Result> {
   }
 
   ctx.state.draft = {};
+  ctx.state.summaryTotal = null;
   ctx.state.orderId = order.id;
   ctx.state.orderPlaced = true;
-  ctx.state.newOrder = {
+  // An order that was already saved by an earlier try of this turn is not announced to the owner a second time.
+  ctx.state.newOrder = order.existing ? null : {
     id: order.id,
     orderNo: order.orderNo,
     status: needsReview ? "needs_review" : "pending",
@@ -554,35 +605,44 @@ async function checkPhoneRisk(args: Args, ctx: ToolContext): Promise<Result> {
   return result;
 }
 
-/** Runs one tool call. Never throws: problems come back as an error the model can read. */
+/** The read tools are cut off after toolTimeoutMs. The write tools (draft, order, owner question) are protected by the turn budget and by idempotency keys instead: a write that was cut off could still have been saved. */
+const READ_TOOLS = new Set(["search_items", "get_knowledge", "check_phone_risk"]);
+
+/**
+ * Runs one tool call. Never throws: problems come back as an error the model can read. A tool that failed or timed
+ * out says so in `error_kind` ("failed", "timeout"), so the model cannot mistake it for "nothing found" and guess (S3, B2).
+ */
 export async function executeTool(name: string, args: Args, ctx: ToolContext): Promise<Result> {
   ctx.state.toolNames.push(name);
   let result: Result;
-  try {
+  const run = async (): Promise<Result> => {
     switch (name) {
       case "search_items":
-        result = await searchItems(args, ctx);
-        break;
+        return await searchItems(args, ctx);
       case "get_knowledge":
-        result = await getKnowledge(args, ctx);
-        break;
+        return await getKnowledge(args, ctx);
       case "update_order_draft":
-        result = await updateOrderDraft(args, ctx);
-        break;
+        return await updateOrderDraft(args, ctx);
       case "submit_order":
-        result = await submitOrder(args, ctx);
-        break;
+        return await submitOrder(args, ctx);
       case "ask_owner":
-        result = await askOwner(args, ctx);
-        break;
+        return await askOwner(args, ctx);
       case "check_phone_risk":
-        result = await checkPhoneRisk(args, ctx);
-        break;
+        return await checkPhoneRisk(args, ctx);
       default:
-        result = { error: `Unknown tool ${name}.` };
+        return { error: `Unknown tool ${name}.` };
     }
-  } catch (_error) {
-    result = { error: "That tool failed. Try once more, or use ask_owner." };
+  };
+  try {
+    result = READ_TOOLS.has(name) && ctx.config.toolTimeoutMs > 0 ? await withDeadline(run(), ctx.config.toolTimeoutMs, "tool_timeout") : await run();
+  } catch (error) {
+    const timedOut = error instanceof Error && error.message === "tool_timeout";
+    result = timedOut
+      ? {
+        error: "That lookup took too long, so there is no data. Do not guess a price, stock or policy. Tell the customer you will check, and use ask_owner.",
+        error_kind: "timeout",
+      }
+      : { error: "That tool failed, so there is no data. Do not guess. Try once more, or use ask_owner.", error_kind: "failed" };
   }
   ctx.state.toolResults.push(result);
   return result;

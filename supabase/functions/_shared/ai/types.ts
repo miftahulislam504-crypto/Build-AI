@@ -45,6 +45,8 @@ export interface LlmRequest {
 export interface LlmUsage {
   inputTokens: number;
   outputTokens: number;
+  /** Input tokens the provider served from its cache (already part of inputTokens, billed at a lower price). */
+  cachedTokens?: number;
 }
 
 export interface LlmResponse {
@@ -82,6 +84,11 @@ export interface MediaResolution {
   usage: MediaUsage;
   /** Short markers for the run log, for example "media:picture_match". */
   labels: string[];
+  /**
+   * True when a voice message in this turn was only partly clear or contains numbers. submit_order then refuses
+   * a customer confirmation that arrived this way: the customer must confirm in writing (S4, plan B4).
+   */
+  needsWrittenConfirmation?: boolean;
 }
 
 /** Pictures and voice messages that belong to one customer message, ready to be opened. */
@@ -139,6 +146,28 @@ export interface StoredMessage {
   createdAt: string;
 }
 
+/** How an assistant reply left the system. A reply with no mark was sent. */
+export interface MessageDelivery {
+  state: "pending" | "sent" | "failed";
+  /** Send attempts made so far (pending and failed). */
+  attempts?: number;
+  /** Pending: do not retry before this time. */
+  nextAt?: string | null;
+  /** Failed or pending: why the last attempt did not go out. */
+  error?: string | null;
+}
+
+/** A reply that was written and saved, but Meta did not take it yet (R-04). */
+export interface PendingReply {
+  messageId: string;
+  shopId: string;
+  conversationId: string;
+  text: string;
+  createdAt: string;
+  attempts: number;
+  nextAt: string | null;
+}
+
 export interface ItemVariantInfo {
   name: string;
   price?: number | null;
@@ -158,6 +187,8 @@ export interface ItemRecord {
   attributes: Record<string, unknown>;
   hasImages: boolean;
   score?: number;
+  /** When the owner (or a sync) last changed the item. The AI is told how old a stock number is (S3, B1). */
+  updatedAt?: string | null;
 }
 
 export interface KnowledgeHit {
@@ -253,6 +284,8 @@ export interface NewOrder {
   status: "pending" | "needs_review";
   reviewReason: string | null;
   note: string | null;
+  /** The same key never makes a second order: a retried request returns the first one (R-05, R-06). */
+  idempotencyKey?: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -269,6 +302,8 @@ export interface AiRunLog {
   llmCalls: number;
   inputTokens: number;
   outputTokens: number;
+  /** Part of inputTokens that came from the provider's cache. Left out where it is not measured. */
+  cachedTokens?: number;
   tools: string[];
   guardFailures: string[];
   latencyMs: number;
@@ -281,7 +316,7 @@ export interface ConsumeResult {
 
 export interface AiDb {
   /** Summary of messages older than the history window. */
-  loadSummary?: (conversationId: string) => Promise<string | null>;
+  loadSummary?: (conversationId: string, shopId?: string) => Promise<string | null>;
   getShop(shopId: string): Promise<ShopContext | null>;
   /** Replies still available today (plan limit plus credits). Null when the shop has no plan. */
   getRemainingReplies(shopId: string, day: string): Promise<number | null>;
@@ -313,13 +348,26 @@ export interface AiDb {
     role: MessageRole;
     text: string;
     meta?: Record<string, unknown>;
+    /** When set, saving the same key again in this conversation returns the first message (R-05). */
+    externalKey?: string;
   }): Promise<StoredMessage>;
+  /** Marks how a reply left the system (R-03, R-04). */
+  setMessageDelivery(messageId: string, delivery: MessageDelivery): Promise<void>;
+  /** How many AI replies this chat got since the given time (R-12). */
+  countAssistantReplies(conversationId: string, sinceIso: string): Promise<number>;
+  /** Replies waiting for a new send attempt, oldest first. */
+  listPendingReplies(limit: number): Promise<PendingReply[]>;
 
   searchItems(shopId: string, query: string, embedding: number[] | null, limit: number): Promise<ItemRecord[]>;
   getItems(shopId: string, ids: string[]): Promise<ItemRecord[]>;
   searchKnowledge(shopId: string, query: string, embedding: number[] | null, limit: number): Promise<KnowledgeHit[]>;
   listKnowledge(shopId: string, limit: number): Promise<KnowledgeHit[]>;
-  addKnowledge(args: { shopId: string; question: string; answer: string }): Promise<boolean>;
+  /**
+   * Saves an answer the owner chose to remember. "duplicate": the same answer is already there. "needs_review": the
+   * shop already has a different answer to the same question, so the new one is saved NOT approved (the AI does not use
+   * it) and the owner decides which one stays (S3, B6). Otherwise "saved", and the AI uses it at once.
+   */
+  addKnowledge(args: { shopId: string; question: string; answer: string }): Promise<"saved" | "duplicate" | "needs_review">;
 
   createOwnerQuestion(input: OwnerQuestionInput): Promise<OwnerQuestionRecord>;
   listOpenQuestions(conversationId: string): Promise<OwnerQuestionRecord[]>;
@@ -332,7 +380,7 @@ export interface AiDb {
   countRecentlyNotified(shopId: string, sinceIso: string): Promise<number>;
   listOpenQuestionsForShop(shopId: string, limit: number): Promise<OwnerQuestionRecord[]>;
 
-  createOrder(order: NewOrder): Promise<{ id: string; orderNo: number }>;
+  createOrder(order: NewOrder): Promise<{ id: string; orderNo: number; existing?: boolean }>;
   /** True when the owner marked this customer (phone, normalized) with a caution. */
   isCautionPhone(shopId: string, phone: string): Promise<boolean>;
   /**

@@ -8,11 +8,12 @@
 //   -> {ok: true, paymentId, status: "pending" | "approved", note, message} | {ok: false, error, message}
 //
 // The owner never sends a price: the amount comes from the plans and message_packs tables.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { createBillingRuntime } from "../_shared/billing/runtime.ts";
 import { notifyPaymentDecision } from "../_shared/billing/notify.ts";
 import { getOverview, submitPayment } from "../_shared/billing/service.ts";
 import { authenticateOwner, CORS, json } from "../_shared/http.ts";
+import { safeError } from "../_shared/log.ts";
 
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -53,7 +54,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
     return json(400, { ok: false, error: "Unknown action." });
   } catch (error) {
-    console.error("billing failed:", error instanceof Error ? error.message.slice(0, 200) : "unknown error");
+    console.error("billing failed:", safeError(error));
     return json(500, { ok: false, error: "That did not work. Please try again." });
   }
 });

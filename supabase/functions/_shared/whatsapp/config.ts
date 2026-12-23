@@ -1,7 +1,8 @@
 // Tunable numbers for the WhatsApp channel (Phase 6). Defaults live here; each can be overridden with a
 // function secret named WHATSAPP_* so nothing needs a code change when Meta changes its rules.
 //
-// Check these against Meta's official pricing page before launch (docs/phases/PHASE-6.md, "Meta rules").
+// Check these against Meta's official pricing page before launch and at least every quarter (META_POLICY below records
+// when that was last done).
 
 export interface WhatsAppConfig {
   /** Service messages per business phone number and month that Meta does not charge for. */
@@ -23,6 +24,35 @@ export const DEFAULT_WHATSAPP_CONFIG: WhatsAppConfig = {
   fepWindowHours: 72,
   firstReplyHours: 24,
 };
+
+/**
+ * Which version of Meta's WhatsApp pricing rules the numbers above were last checked against (S3, C4). The defaults
+ * are not guesses: they were compared with Meta's own pricing page on the date below. Meta has changed its prices at
+ * the start of a quarter before (1 July 2025, 1 October 2026), so the check is repeated at least every quarter; see
+ * docs/runbooks/meta-policy-review.md. The ops-health answer shows this record and says when a review is due.
+ */
+export const META_POLICY = {
+  version: "pricing-2026-10-01",
+  verifiedOn: "2026-12-19",
+  source: "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/",
+  /** What was found on that date, next to the default that uses it. */
+  checked: {
+    freeServiceMessages: { meta: "1,000 service messages per business phone number and month are free", default: "freeServiceMessages = 1000" },
+    freeEntryPointWindow: { meta: "the free entry point window may stay open for up to 7 days", default: "fepWindowHours = 72 (shorter than Meta allows, so it costs nothing to be wrong)" },
+    monthlyReset: { meta: "the monthly count starts at 12:00 am in the time zone of the messaging account", default: "usage is counted per UTC month; the buffer of freeBuffer messages absorbs the difference of a few hours" },
+  },
+} as const;
+
+/** The first day (UTC) of the calendar quarter that `now` is in, as YYYY-MM-DD. */
+export function quarterStart(now: Date): string {
+  const month = Math.floor(now.getUTCMonth() / 3) * 3;
+  return new Date(Date.UTC(now.getUTCFullYear(), month, 1)).toISOString().slice(0, 10);
+}
+
+/** True when the rules were last checked before the current quarter began: time to compare them with Meta's page again. */
+export function metaPolicyReviewDue(now: Date, verifiedOn: string = META_POLICY.verifiedOn): boolean {
+  return verifiedOn < quarterStart(now);
+}
 
 const ENV_NAMES: Record<keyof WhatsAppConfig, string> = {
   freeServiceMessages: "WHATSAPP_FREE_SERVICE_MESSAGES",

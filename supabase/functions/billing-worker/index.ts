@@ -1,13 +1,15 @@
 // Ends the plans that ran out and sends the plan reminder emails. Called by the database cron every hour
 // (see supabase/optional/billing_cron.sql). Only the service role key may call it. (Plans also end through
 // the pg_cron job billing-expire-plans, which needs no URL; this worker adds the emails.)
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { emailConfigFromEnv, sendEmail } from "../_shared/ai/notify.ts";
 import { checkBudget } from "../_shared/billing/budget_alert.ts";
 import { safeEqual } from "../_shared/channels/crypto.ts";
 import { createBillingRuntime } from "../_shared/billing/runtime.ts";
 import { runBillingWorker } from "../_shared/billing/worker.ts";
 import { json } from "../_shared/http.ts";
+import { withTimeout } from "../_shared/timeouts.ts";
+import { safeError } from "../_shared/log.ts";
 
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method !== "POST") return json(405, { error: "Use POST." });
@@ -34,13 +36,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
       claim: async (key) => !(await sb.from("ai_budget_alerts").insert({ key })).error,
       release: async (key) => void (await sb.from("ai_budget_alerts").delete().eq("key", key)),
       send: async (subject, text) =>
-        (await sendEmail(emailConfigFromEnv(env), { to: to!, subject, text }, (url, init) => fetch(url, init))).sent,
+        (await sendEmail(emailConfigFromEnv(env), { to: to!, subject, text }, withTimeout((url, init) => fetch(url, init), 10_000))).sent,
     }).catch(() => "failed" as const);
   };
   try {
     return json(200, { ok: true, ...(await runBillingWorker(deps)), budget: await budget() });
   } catch (error) {
-    console.error("billing-worker failed", error instanceof Error ? error.message.slice(0, 200) : "error");
+    console.error("billing-worker failed", safeError(error));
     return json(500, { error: "Run failed." });
   }
 });

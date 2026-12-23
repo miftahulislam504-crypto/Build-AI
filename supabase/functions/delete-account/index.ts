@@ -1,8 +1,9 @@
 // Deletes the signed-in owner's account, shop and data. POST {confirm: "DELETE"}.
 // Connected channels must be disconnected first, so Meta subscriptions are removed properly.
 // Rows go by cascade from auth.users; payment records and hashed fraud counts stay.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { CORS, json } from "../_shared/http.ts";
+import { safeError } from "../_shared/log.ts";
 
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -52,7 +53,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (deleted.error) throw deleted.error;
     return json(200, { ok: true });
   } catch (error) {
-    console.error("delete-account failed:", error instanceof Error ? error.message.slice(0, 200) : "database error");
+    console.error("delete-account failed:", safeError(error));
     return json(500, { error: "Could not delete the account. Try again." });
   }
 });

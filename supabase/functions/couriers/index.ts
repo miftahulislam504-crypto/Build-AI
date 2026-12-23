@@ -13,7 +13,7 @@
 //
 // A refusal is {ok: false, error: "text for the owner"}. The courier's own login fields are only ever
 // sent TO this function (connect) and are stored encrypted.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import {
   bookParcel,
   cancelParcel,
@@ -29,6 +29,7 @@ import { createCourierRuntime } from "../_shared/couriers/runtime.ts";
 import type { CourierAccount } from "../_shared/couriers/store.ts";
 import { CourierError, isCourierProvider, type ParcelArea } from "../_shared/couriers/types.ts";
 import { authenticateOwner, CORS, json, UUID } from "../_shared/http.ts";
+import { safeError } from "../_shared/log.ts";
 
 /** What the app may see of an account: settings and state, never a login. */
 function publicAccount(a: CourierAccount) {
@@ -195,7 +196,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return json(200, { ok: false, error: error.message, kind: error.kind, ambiguous: error.ambiguous });
     }
     // Never echo an unexpected error: it may come from a library and hold more than the owner should see.
-    console.error("couriers failed", action, error instanceof Error ? error.message : "error");
+    console.error("couriers failed", action, safeError(error));
     return json(500, { error: "Something went wrong. Try again." });
   }
 });

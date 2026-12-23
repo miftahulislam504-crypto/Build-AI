@@ -222,7 +222,7 @@ export async function notifyOwnerWhatsAppLimit(
 // ---------------------------------------------------------------------------
 
 /** Plain deliveries are not emailed (the order shows it); only what needs a look. */
-export type ParcelNoticeKind = "partly_delivered" | "returned" | "cancelled" | "parcel_cancelled";
+export type ParcelNoticeKind = "partly_delivered" | "returned" | "cancelled" | "cancel_requested" | "parcel_cancelled";
 
 export function parcelEmail(
   shopName: string,
@@ -243,6 +243,11 @@ export function parcelEmail(
       return {
         subject: `${courier} cancelled the parcel of order #${orderNo}`,
         text: `${courier} reports order #${orderNo} (${shopName}) as: ${label}. The order is marked Cancelled and its stock is back in your inventory.${open}`,
+      };
+    case "cancel_requested":
+      return {
+        subject: `${courier} cancelled the parcel of order #${orderNo}, but it is not back yet`,
+        text: `${courier} reports order #${orderNo} (${shopName}) as: ${label}. The parcel is still on its way back to you, so the order stays In transit and its stock stays taken. When the parcel arrives, mark the order as Returned and the stock goes back to your inventory.${open}`,
       };
     case "parcel_cancelled":
       return {

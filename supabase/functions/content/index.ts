@@ -9,11 +9,17 @@
 //    | {ok: false, code, error, credits?}
 //
 // Finished drafts are read by the app straight from content_history (row level security: the owner's own).
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { GeminiProvider, geminiConfigFromEnv } from "../_shared/ai/gemini.ts";
+import { meteredLlm, supabaseUsageSink } from "../_shared/ai/metering.ts";
 import { chips, generate, status } from "../_shared/content/service.ts";
 import { createSupabaseContentDb } from "../_shared/content/db.ts";
 import { authenticateOwner, CORS, json } from "../_shared/http.ts";
+import { withTimeout } from "../_shared/timeouts.ts";
+import { safeError } from "../_shared/log.ts";
+
+// R-07: one model call is cut off after this long (milliseconds; the default is 90 seconds).
+const CONTENT_LLM_TIMEOUT_MS = Number(Deno.env.get("CONTENT_LLM_TIMEOUT_MS")) || 90_000;
 
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -37,7 +43,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const gemini = geminiConfigFromEnv((name) => Deno.env.get(name));
   const deps = {
     db: createSupabaseContentDb(sb),
-    llm: gemini ? new GeminiProvider(gemini, (url, init) => fetch(url, init)) : null,
+    // Every model call of this request is counted for the shop (ai_token_log), including drafts the guard rejects.
+    llm: gemini
+      ? meteredLlm(new GeminiProvider(gemini, withTimeout((url, init) => fetch(url, init), CONTENT_LLM_TIMEOUT_MS)), supabaseUsageSink(sb), "content", auth.shopId)
+      : null,
     now: () => new Date(),
   };
 
@@ -47,7 +56,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (body["action"] === "generate") return json(200, await generate(deps, auth.shopId, body));
     return json(400, { ok: false, error: "Unknown action." });
   } catch (error) {
-    console.error("content failed:", error instanceof Error ? error.message.slice(0, 200) : "unknown error");
+    console.error("content failed:", safeError(error));
     return json(500, { ok: false, error: "That did not work. Please try again." });
   }
 });

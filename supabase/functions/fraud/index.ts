@@ -9,10 +9,11 @@
 //
 // A manual check uses one of the shop's daily lookups. The AI agent checks every order by itself and
 // does not use them. A refusal is {ok: false, error: "text for the owner"}.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { createSupabaseFraudDb } from "../_shared/fraud/db.ts";
 import { checkPhoneForOwner, lookupsLeft, submitAppeal } from "../_shared/fraud/service.ts";
 import { authenticateOwner, CORS, json } from "../_shared/http.ts";
+import { safeError } from "../_shared/log.ts";
 
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -59,7 +60,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
   } catch (error) {
     // The message may name a database function; it never contains a phone number or a hash.
-    console.error("fraud:", error instanceof Error ? error.message : "unknown error");
+    console.error("fraud:", safeError(error));
     return json(200, { ok: false, error: "That did not work. Try again in a moment." });
   }
 });

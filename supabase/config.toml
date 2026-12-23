@@ -5,6 +5,10 @@ project_id = "build-ai"
 [functions.public-api]
 verify_jwt = false
 
+# The watchdog calls this with its own secret (OPS_HEALTH_TOKEN), not with a Supabase login.
+[functions.ops-health]
+verify_jwt = false
+
 # embed-items is called by the app (user login) and by the database cron (service role key).
 [functions.embed-items]
 verify_jwt = true

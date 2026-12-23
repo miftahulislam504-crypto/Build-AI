@@ -26,7 +26,12 @@ import { validateParcel } from "./validate.ts";
 const NAME = "Pathao";
 const API = "/aladdin/api/v1";
 /** The access token is replaced this long before it stops working. */
-const SKEW_MS = 5 * 60_000;
+export const PATHAO_TOKEN_SKEW_MS = 5 * 60_000;
+
+/** True while the access token will work for at least the skew. */
+export function pathaoTokensUsable(tokens: PathaoTokens | null | undefined, now: Date): tokens is PathaoTokens {
+  return !!tokens && Date.parse(tokens.expiresAt) - now.getTime() > PATHAO_TOKEN_SKEW_MS;
+}
 
 /** Weight in kilograms as Pathao wants it: 0.5 to 10, one decimal, as text. */
 export function pathaoWeight(grams: number): string {
@@ -55,7 +60,11 @@ export function createPathaoAdapter(options: PathaoAdapterOptions): CourierAdapt
     if (access === null || refresh === null) throw new CourierError("unexpected", "Pathao did not send a login token.");
     const seconds = numOrNull(pick(source, "expires_in")) ?? 3600;
     tokens = { accessToken: access, refreshToken: refresh, expiresAt: new Date(now().getTime() + seconds * 1000).toISOString() };
-    await options.onTokens?.(tokens);
+    try {
+      await options.onTokens?.(tokens);
+    } catch {
+      // Saving is a convenience: the new tokens still work for this call, and a later call logs in again if needed.
+    }
     return tokens;
   }
 
@@ -65,14 +74,16 @@ export function createPathaoAdapter(options: PathaoAdapterOptions): CourierAdapt
       headers: {},
       body,
       courier: NAME,
+      // A login makes no parcel: a lost answer here says nothing about a booking.
+      sideEffects: false,
     });
     if (response.ok) return await saveTokens(response.data);
     if (response.status >= 500 || response.status === 429) throw failure(response, NAME, "log in");
     return null;
   }
 
-  async function accessToken(force: boolean): Promise<string> {
-    if (!force && tokens && Date.parse(tokens.expiresAt) - now().getTime() > SKEW_MS) return tokens.accessToken;
+  /** Gets a new token pair: with the refresh token first, with the password when that is refused. */
+  async function renew(): Promise<PathaoTokens> {
     const credentials = login();
     if (tokens?.refreshToken) {
       const refreshed = await issue({
@@ -81,14 +92,23 @@ export function createPathaoAdapter(options: PathaoAdapterOptions): CourierAdapt
         refresh_token: tokens.refreshToken,
         grant_type: "refresh_token",
       });
-      if (refreshed) return refreshed.accessToken;
+      if (refreshed) return refreshed;
     }
     const issued = await issue({ ...credentials, grant_type: "password" });
-    if (issued) return issued.accessToken;
+    if (issued) return issued;
     throw new CourierError(
       "auth",
       "Pathao did not accept this login. Use the client id and secret from your Pathao developer page and your merchant panel email and password.",
     );
+  }
+
+  async function accessToken(force: boolean): Promise<string> {
+    if (!force && pathaoTokensUsable(tokens, now())) return tokens.accessToken;
+    // S4/E4: with a gate, one request at a time renews, and the others use what it saved.
+    if (!options.refreshGate) return (await renew()).accessToken;
+    const next = await options.refreshGate({ stale: tokens }, renew);
+    tokens = next;
+    return next.accessToken;
   }
 
   async function call(method: "GET" | "POST", path: string, body?: unknown): Promise<JsonResponse> {
@@ -187,7 +207,7 @@ export function createPathaoAdapter(options: PathaoAdapterOptions): CourierAdapt
       if (request.area?.areaId !== undefined) body["recipient_area"] = request.area.areaId;
 
       const response = await call("POST", `${API}/orders`, body);
-      if (!response.ok) throw failure(response, NAME, "book the parcel");
+      if (!response.ok) throw failure(response, NAME, "book the parcel", { write: true });
       const id = str(pick(response.data, "data", "consignment_id")) ?? str(deepFind(response.data, ["consignment_id"]));
       if (id === null) throw new CourierError("unexpected", "Pathao answered, but did not send a parcel id. Check your Pathao panel before booking again.", { ambiguous: true });
       const raw = str(pick(response.data, "data", "order_status")) ?? "Pending";

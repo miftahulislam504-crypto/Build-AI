@@ -2,6 +2,7 @@
 // Pure logic over CourierDb, an adapter per courier and the clock; no Supabase, no Deno.
 import { type CourierConfig } from "./config.ts";
 import type { AccountPatch, CourierAccount, CourierDb, CourierOrder } from "./store.ts";
+import { pathaoTokensUsable } from "./pathao.ts";
 import { checkCredentials, createAdapter, providerInfo } from "./registry.ts";
 import {
   type AreaOption,
@@ -12,16 +13,18 @@ import {
   type CourierStore,
   type HttpFetch,
   type ParcelArea,
+  type ParcelLookup,
   type ParcelRef,
   type CancelResult,
   type ParcelRequest,
   type ParcelResult,
   type ParcelStatus,
+  type PathaoRefreshGate,
   type PathaoTokens,
 } from "./types.ts";
 import { courierName, courierPhone } from "./validate.ts";
 
-export type ParcelEventKind = "delivered" | "partly_delivered" | "returned" | "cancelled" | "parcel_cancelled";
+export type ParcelEventKind = "delivered" | "partly_delivered" | "returned" | "cancelled" | "cancel_requested" | "parcel_cancelled";
 
 /** Something the owner should hear about, by email. */
 export interface ParcelEvent {
@@ -72,20 +75,79 @@ function describeLines(order: CourierOrder): string {
 // Loading an adapter from a saved account
 // ---------------------------------------------------------------------------
 
+/** Reads a stored login. Null when it cannot be decrypted or is not what was saved. */
+async function readBlob(deps: CourierServiceDeps, stored: string): Promise<SecretBlob | null> {
+  try {
+    const parsed = JSON.parse(await deps.decrypt(stored)) as SecretBlob;
+    if (parsed && typeof parsed === "object" && parsed.fields && typeof parsed.fields === "object") return parsed;
+  } catch {
+    // fall through
+  }
+  return null;
+}
+
+function sameFields(a: Record<string, string>, b: Record<string, string>): boolean {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
+}
+
+/**
+ * Keeps a new Pathao token pair (S4/E4). It is written only when the stored login is still the one this request
+ * used, and only if nobody saved in between: a request that started before the owner connected again with a new
+ * password must not bring the old password back, and a disconnected account must not get its login back.
+ */
+async function saveTokens(deps: CourierServiceDeps, account: CourierAccount, used: SecretBlob, tokens: PathaoTokens): Promise<void> {
+  used.pathao = tokens;
+  const stored = await deps.db.getSecret(account.id);
+  if (stored === null) return;
+  const latest = await readBlob(deps, stored);
+  if (latest === null || !sameFields(latest.fields, used.fields)) return;
+  await deps.db.saveSecretIf(account.id, stored, await deps.encrypt(JSON.stringify({ ...latest, pathao: tokens })));
+}
+
+const LEASE_SECONDS = 30;
+const LEASE_WAIT_MS = 500;
+const LEASE_WAIT_STEPS = 8;
+
+/**
+ * One request at a time renews the Pathao token of an account (S4/E4). Others wait a few seconds for the new
+ * tokens to appear and use them, instead of renewing at the same moment and invalidating each other's refresh token.
+ */
+function pathaoGate(deps: CourierServiceDeps, account: CourierAccount, used: SecretBlob, holder: string): PathaoRefreshGate {
+  /** Tokens saved by someone else that are newer than [stale] and still good. */
+  const newer = async (stale: PathaoTokens | null): Promise<PathaoTokens | null> => {
+    const stored = await deps.db.getSecret(account.id);
+    if (stored === null) return null;
+    const latest = await readBlob(deps, stored);
+    if (latest === null || !sameFields(latest.fields, used.fields)) return null;
+    const saved = latest.pathao;
+    if (!saved || (stale !== null && saved.accessToken === stale.accessToken)) return null;
+    return pathaoTokensUsable(saved, deps.now()) ? saved : null;
+  };
+  return async ({ stale }, renew) => {
+    for (let step = 0; step <= LEASE_WAIT_STEPS; step++) {
+      if (await deps.db.leaseTry(account.id, holder, LEASE_SECONDS)) {
+        try {
+          // Another request may have renewed while this one waited for the lease.
+          return (await newer(stale)) ?? (await renew());
+        } finally {
+          await deps.db.leaseRelease(account.id, holder).catch(() => undefined);
+        }
+      }
+      const saved = await newer(stale);
+      if (saved) return saved;
+      if (step < LEASE_WAIT_STEPS) await wait(deps, LEASE_WAIT_MS);
+    }
+    throw new CourierError("unavailable", "Pathao is signing in for another request. Try again in a minute.");
+  };
+}
+
 async function openAccount(
   deps: CourierServiceDeps,
   account: CourierAccount,
 ): Promise<{ adapter: CourierAdapter; blob: SecretBlob }> {
   const stored = await deps.db.getSecret(account.id);
-  let blob: SecretBlob | null = null;
-  if (stored) {
-    try {
-      const parsed = JSON.parse(await deps.decrypt(stored)) as SecretBlob;
-      if (parsed && typeof parsed === "object" && parsed.fields && typeof parsed.fields === "object") blob = parsed;
-    } catch {
-      blob = null;
-    }
-  }
+  const blob = stored ? await readBlob(deps, stored) : null;
   if (blob === null) {
     await markNeedsReconnect(deps, account, "The saved login could not be read.");
     throw new CourierError("auth", `The saved ${courierName(account.provider)} login could not be read. Connect ${courierName(account.provider)} again.`);
@@ -99,10 +161,8 @@ async function openAccount(
     {
       tokens: current.pathao ?? null,
       // Pathao issues a new token pair now and then; keep it so the next call does not log in again.
-      onTokens: async (tokens) => {
-        current.pathao = tokens;
-        await deps.db.saveSecret(account.id, await deps.encrypt(JSON.stringify(current)));
-      },
+      onTokens: (tokens) => saveTokens(deps, account, current, tokens),
+      refreshGate: account.provider === "pathao" ? pathaoGate(deps, account, current, crypto.randomUUID()) : undefined,
     },
   );
   return { adapter, blob: current };
@@ -281,9 +341,106 @@ export interface BookOutcome {
   parcel: ParcelResult;
 }
 
+/** An earlier booking is "unknown" for a while after it: the owner may confirm 10 seconds to 15 minutes after being told. */
+const ACK_MIN_MS = 10_000;
+const ACK_MAX_MS = 15 * 60_000;
+
+function shorten(text: string): string {
+  return text.length > 200 ? `${text.slice(0, 197)}...` : text;
+}
+
+/** Writes the end of an attempt down. A failure to write must never hide the real error, so it is only logged. */
+async function closeAttempt(deps: CourierServiceDeps, attemptId: string, error: unknown): Promise<void> {
+  const unknown = error instanceof CourierError ? error.ambiguous : true;
+  try {
+    await deps.db.attemptFinish(attemptId, unknown ? "unknown" : "failed", {
+      errorKind: error instanceof CourierError ? error.kind : "unexpected",
+      httpStatus: error instanceof CourierError ? error.status : null,
+      note: error instanceof CourierError ? shorten(error.message) : "unexpected error",
+    });
+  } catch (writeError) {
+    deps.log?.(`couriers: could not write the booking outcome: ${writeError instanceof Error ? writeError.message : "error"}`);
+  }
+}
+
+/**
+ * S4/E2: an earlier booking of this order that never got an answer may have made a parcel at the courier. Before any
+ * new booking: ask the courier for our reference when its API can answer that (Steadfast); a parcel found is saved
+ * on the order (no new booking), a clear "none" frees the order. Otherwise the owner has to say that the courier
+ * panel was checked: the first press of Book only explains, a second press 10 seconds to 15 minutes later goes on.
+ * Returns the saved parcel when one was found, null when booking may go on.
+ */
+async function settleOpenAttempt(deps: CourierServiceDeps, input: BookInput): Promise<BookOutcome | null> {
+  const check = await deps.db.attemptCheck(input.shopId, input.orderId);
+  if (check.state !== "unknown") return null;
+  const oldName = courierName(check.provider);
+
+  const earlier = await deps.db.getAccount(input.shopId, check.provider);
+  if (earlier && earlier.status === "connected") {
+    let lookup: ParcelLookup | null = null;
+    try {
+      const { adapter } = await openAccount(deps, earlier);
+      if (adapter.findByReference) lookup = await adapter.findByReference(check.reference);
+    } catch (error) {
+      // The courier could not say: the owner decides below.
+      await onAdapterError(deps, earlier, error);
+      lookup = null;
+    }
+    if (lookup !== null && lookup.found) {
+      const order = await deps.db.claim(input.shopId, input.orderId, check.provider);
+      try {
+        const saved = await deps.db.attach(order.id, {
+          provider: check.provider,
+          consignmentId: lookup.parcel.consignmentId,
+          trackingCode: lookup.parcel.trackingCode,
+          cod: check.codAmount ?? Math.round(order.total),
+          weightGrams: check.weightGrams ?? earlier.defaultWeightGrams,
+          statusRaw: lookup.parcel.statusRaw,
+          statusLabel: lookup.parcel.statusLabel,
+        });
+        await deps.db.attemptFinish(check.attemptId, "succeeded", { note: "found at the courier by its reference" }).catch(() => undefined);
+        deps.log?.(`couriers: found the earlier ${check.provider} parcel of order ${order.orderNo}`);
+        return {
+          order: saved,
+          parcel: { ...lookup.parcel, statusLabel: `${lookup.parcel.statusLabel}. Found from the earlier try: the tracking code is in your ${oldName} panel` },
+        };
+      } catch {
+        throw new CourierError(
+          "unexpected",
+          `${oldName} already has this parcel (${check.reference}) but it could not be saved here. Look in your ${oldName} panel and do not book it again.`,
+          { ambiguous: true },
+        );
+      }
+    }
+    if (lookup !== null && !lookup.found) {
+      await deps.db.attemptFinish(check.attemptId, "failed", { note: "the courier has no parcel under this reference" });
+      return null;
+    }
+  }
+
+  // The courier cannot be asked: the owner has to look, and confirm.
+  const ackedAt = check.ackAt === null ? null : Date.parse(check.ackAt);
+  const age = ackedAt === null ? null : deps.now().getTime() - ackedAt;
+  if (age !== null && age >= ACK_MIN_MS && age <= ACK_MAX_MS) {
+    await deps.db.attemptFinish(check.attemptId, "failed", { note: "the owner checked the courier panel, found no parcel and booked again" });
+    return null;
+  }
+  if (age === null || age > ACK_MAX_MS) await deps.db.attemptAck(input.shopId, input.orderId);
+  throw new CourierError(
+    "rejected",
+    `The last time this order was booked, ${oldName} did not answer, so a parcel may already exist. ` +
+      `Open your ${oldName} panel and look for ${check.reference}. If it is there, use it (cancel it in the panel first if you want to book again). ` +
+      `If it is not there, press Book again to book anyway.`,
+  );
+}
+
 export async function bookParcel(deps: CourierServiceDeps, input: BookInput): Promise<BookOutcome> {
   const name = courierName(input.provider);
   const account = requireAccount(await deps.db.getAccount(input.shopId, input.provider), input.provider);
+
+  // An earlier booking that never got an answer is settled before anything new is sent.
+  const recovered = await settleOpenAttempt(deps, input);
+  if (recovered) return recovered;
 
   // The order is locked first: a second tap, or a second device, is told a booking is running.
   const order = await deps.db.claim(input.shopId, input.orderId, input.provider);
@@ -295,7 +452,13 @@ export async function bookParcel(deps: CourierServiceDeps, input: BookInput): Pr
     const address = order.customerAddress?.trim() ?? "";
     if (address === "") throw new CourierError("validation", "The order has no delivery address. Edit the order, then book.");
 
-    const cod = input.codAmount !== undefined ? input.codAmount : Math.round(order.total);
+    // S4/E2: the cash to collect is checked against the order total the server holds. The owner may lower it
+    // (an advance was paid) but never raise it above what the customer owes.
+    const total = Math.round(order.total);
+    const cod = input.codAmount !== undefined ? input.codAmount : total;
+    if (!Number.isInteger(cod) || cod < 0 || cod > total) {
+      throw new CourierError("validation", `The cash to collect cannot be more than the order total (Tk ${total}). Use 0 if the customer already paid.`);
+    }
     const request: ParcelRequest = {
       reference: referenceFor(order.orderNo, order.attempts),
       orderNo: order.orderNo,
@@ -311,11 +474,25 @@ export async function bookParcel(deps: CourierServiceDeps, input: BookInput): Pr
     };
 
     const { adapter } = await openAccount(deps, account);
+
+    // Written down before the courier is called, so a function that dies half way leaves a trace to settle later.
+    let attemptId: string;
+    try {
+      attemptId = await deps.db.attemptStart(order.id, input.provider, request.reference, { codAmount: cod, weightGrams: request.weightGrams });
+    } catch {
+      throw new CourierError("unexpected", "Could not write down the booking, so nothing was sent. Try again.");
+    }
+
     try {
       parcel = await adapter.createParcel(request);
     } catch (error) {
       await onAdapterError(deps, account, error);
-      throw error;
+      // Anything that is not a clear answer of ours may have reached the courier.
+      const known = error instanceof CourierError
+        ? error
+        : new CourierError("unexpected", `${name} gave an answer that could not be read, so the parcel may or may not exist. Look in your ${name} panel before you book again.`, { ambiguous: true });
+      await closeAttempt(deps, attemptId, known);
+      throw known;
     }
     // From here on the courier may have the parcel; keep the numbers for the owner if saving fails.
     deps.log?.(`couriers: booked ${input.provider} parcel for order ${order.orderNo}`);
@@ -329,17 +506,20 @@ export async function bookParcel(deps: CourierServiceDeps, input: BookInput): Pr
         statusRaw: parcel.statusRaw,
         statusLabel: parcel.statusLabel,
       });
+      await deps.db.attemptFinish(attemptId, "succeeded").catch(() => undefined);
       return { order: saved, parcel };
     } catch {
-      throw new CourierError(
+      const unsaved = new CourierError(
         "unexpected",
         `${name} made the parcel (${parcel.trackingCode}) but it could not be saved here. Check your ${name} panel and do not book it again.`,
         { ambiguous: true },
       );
+      await deps.db.attemptFinish(attemptId, "unknown", { errorKind: "unexpected", note: shorten(`parcel made (${parcel.trackingCode}) but not saved here`) }).catch(() => undefined);
+      throw unsaved;
     }
   } catch (error) {
     // A failure before the courier took anything, or a clear "no" from it: the order is free again.
-    // When the outcome is unknown (timeout, saving failed) the lock stays for 5 minutes.
+    // When the outcome is unknown (timeout, a server error, saving failed) the lock stays for 5 minutes.
     const unknown = error instanceof CourierError && error.ambiguous;
     if (!unknown) await deps.db.release(order.id).catch(() => undefined);
     throw error;
@@ -427,8 +607,8 @@ export async function syncParcel(
     accounts?.set(key, account);
   }
   if (!account || account.status !== "connected") {
-    // The check is noted, so the parcel does not stay first in the queue forever.
-    await deps.db.recordStatus(order.id, null, null);
+    // The check is noted (and counted, so the next one waits longer), so the parcel does not stay first in the queue.
+    await deps.db.syncFailed(order.id);
     return {
       raw: null,
       label: null,
@@ -444,7 +624,7 @@ export async function syncParcel(
   } catch (error) {
     await onAdapterError(deps, account, error);
     if (error instanceof CourierError && error.kind === "auth") accounts?.set(key, { ...account, status: "needs_reconnect" });
-    await deps.db.recordStatus(order.id, null, null).catch(() => undefined);
+    await deps.db.syncFailed(order.id).catch(() => undefined);
     return { raw: null, label: null, changed: false, error: error instanceof Error ? error.message : "The check failed." };
   }
 
@@ -462,19 +642,22 @@ export async function syncParcel(
       event = { ...base, kind: "parcel_cancelled" };
     } catch {
       // The order moved on in the meantime (for example marked in transit by hand): fall through to a normal move.
-      changed = (await deps.db.applyStatus(order.id, "cancelled", `${name}: ${status.label}`)) === "moved";
-      if (changed) event = { ...base, kind: "cancelled" };
+      const result = await deps.db.applyStatus(order.id, "cancelled", `${name}: ${status.label}`);
+      changed = result !== "skipped";
+      if (changed) event = { ...base, kind: result === "held" ? "cancel_requested" : "cancelled" };
     }
   } else if (status.move !== null && status.move !== "booked") {
     const note = `${name}: ${status.label}${status.partial ? ". Check the cash and goods you received." : ""}`;
-    changed = (await deps.db.applyStatus(order.id, status.move, note)) === "moved";
+    const result = await deps.db.applyStatus(order.id, status.move, note);
+    changed = result !== "skipped";
     if (changed) {
       const kind: ParcelEventKind | null = status.move === "delivered"
         ? (status.partial ? "partly_delivered" : "delivered")
         : status.move === "returned"
         ? "returned"
         : status.move === "cancelled"
-        ? "cancelled"
+        // R-18: a parcel that is out is not back yet, so this is a request, not a cancel.
+        ? (result === "held" ? "cancel_requested" : "cancelled")
         : null;
       if (kind) event = { ...base, kind };
     }
@@ -504,9 +687,8 @@ export interface SweepResult {
 
 export async function runCourierSweep(deps: CourierServiceDeps): Promise<SweepResult> {
   const started = deps.now().getTime();
-  const checkedBefore = new Date(started - deps.config.pollMinutes * 60_000).toISOString();
   const bookedAfter = new Date(started - deps.config.pollMaxDays * 86_400_000).toISOString();
-  const due = await deps.db.dueParcels(deps.config.pollBatch, checkedBefore, bookedAfter);
+  const due = await deps.db.dueParcels(deps.config.pollBatch, deps.config.pollMinutes, bookedAfter);
 
   const accounts = new Map<string, CourierAccount | null>();
   const result: SweepResult = { checked: 0, changed: 0, failed: 0, stoppedEarly: false };

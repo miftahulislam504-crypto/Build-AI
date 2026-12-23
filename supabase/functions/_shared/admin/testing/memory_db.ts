@@ -9,6 +9,7 @@ import type {
   BenchmarkRow,
   KnowledgePack,
   LogEntry,
+  OpsView,
   PackPatch,
   PlanPatch,
   PlanRow,
@@ -30,6 +31,7 @@ export class MemoryAdminDb implements AdminDb {
   clearedPhones: string[] = [];
   logs: LogEntry[] = [];
   planActive = new Map<string, boolean>();
+  ops: OpsView = { checkedAt: null, problems: [], snapshot: {} };
 
   readonly billing: MemoryBillingDb;
 
@@ -50,6 +52,10 @@ export class MemoryAdminDb implements AdminDb {
       runs24h: this.runs.length,
       runErrors24h: this.runs.filter((r) => r.status === "error").length,
     });
+  }
+
+  opsView(): Promise<OpsView> {
+    return Promise.resolve(this.ops);
   }
 
   listPayments(status: string, limit: number) {

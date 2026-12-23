@@ -3,11 +3,12 @@
 //  - sends the owner's optional reminders for half-finished orders
 //  - removes expired Facebook logins and old finished events
 // Only the service role key may call it.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { safeEqual } from "../_shared/channels/crypto.ts";
 import { createChannelRuntime } from "../_shared/channels/runtime.ts";
 import { runSweep } from "../_shared/channels/worker.ts";
 import { json } from "../_shared/http.ts";
+import { safeError } from "../_shared/log.ts";
 
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method !== "POST") return json(405, { error: "Use POST." });
@@ -27,7 +28,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   try {
     return json(200, { ok: true, ...(await runSweep(deps)) });
   } catch (error) {
-    console.error("channel-worker failed", error instanceof Error ? error.message : error);
+    console.error("channel-worker failed", safeError(error));
     return json(500, { error: "Sweep failed." });
   }
 });

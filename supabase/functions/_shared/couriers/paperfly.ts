@@ -58,6 +58,8 @@ export function createPaperflyAdapter(options: AdapterOptions): CourierAdapter {
         headers: headers(),
         body: { ReferenceNumber: "BUILDAI-LOGIN-CHECK" },
         courier: NAME,
+        // Tracking is a POST but only reads.
+        sideEffects: false,
         retry: true,
         sleep: options.sleep,
       });
@@ -93,7 +95,7 @@ export function createPaperflyAdapter(options: AdapterOptions): CourierAdapter {
         body,
         courier: NAME,
       });
-      if (!response.ok) throw failure(response, NAME, "book the parcel");
+      if (!response.ok) throw failure(response, NAME, "book the parcel", { write: true });
       const tracking = str(deepFind(response.data, ["tracking_number", "trackingNumber", "tracking_no"]));
       if (codeFailed(response.data) || tracking === null) {
         const reason = errorMessage(response) ?? str(deepFind(response.data, ["message"])) ?? str(deepFind(response.data, ["error"]));
@@ -119,10 +121,17 @@ export function createPaperflyAdapter(options: AdapterOptions): CourierAdapter {
         headers: headers(),
         body: { ReferenceNumber: ref.reference ?? ref.consignmentId },
         courier: NAME,
+        // Tracking is a POST but only reads: a lost answer says nothing about a parcel.
+        sideEffects: false,
         retry: true,
         sleep: options.sleep,
       });
       if (!response.ok) throw failure(response, NAME, "read the parcel status");
+      // S4/E3: an answer that carries an error code is not a status. Without this it read as "Booked" and could show
+      // a delivered parcel as waiting for pickup.
+      if (codeFailed(response.data)) {
+        throw new CourierError("unexpected", "Paperfly gave no status for this parcel. Look in your Paperfly panel.");
+      }
       return paperflyStatus(response.data);
     },
 

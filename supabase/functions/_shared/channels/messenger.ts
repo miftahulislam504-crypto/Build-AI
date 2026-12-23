@@ -2,6 +2,7 @@
 // Send API and the customer's name. Every function takes the fetch function as an argument, so tests
 // can fake Meta. Page tokens go in the request body or an Authorization header. The one exception is
 // Meta's own code-exchange endpoint, which takes GET parameters; those URLs are never logged.
+import { withJitter } from "../timeouts.ts";
 import type { HttpFetch, MessengerApi, SendOutcome } from "./types.ts";
 
 export const SUBSCRIBED_FIELDS = ["messages", "messaging_postbacks", "message_echoes"] as const;
@@ -90,7 +91,7 @@ export function createMessengerApi(
     let last: SendOutcome = { ok: false, kind: "transient", retryable: true, code: null, message: "No attempt made." };
     const waits = [0, 600, 2000];
     for (const wait of waits) {
-      if (wait > 0) await sleep(wait);
+      if (wait > 0) await sleep(withJitter(wait));
       try {
         const response = await fetchFn(`${base}/${encodeURIComponent(pageId)}/messages`, {
           method: "POST",

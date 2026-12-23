@@ -7,6 +7,18 @@ export interface MediaConfig {
   /** A customer picture or voice file larger than this is not opened. */
   maxImageBytes: number;
   maxAudioBytes: number;
+  /**
+   * A voice message longer than this is not opened (S4). The length is read from the file header, so it costs no
+   * model call. Customers who send a long one are asked to send a shorter one or to write.
+   */
+  maxAudioSeconds: number;
+  /**
+   * For an audio type whose length cannot be read (anything but MP4/M4A, Ogg, WAV and FLAC), only files up to this
+   * size are opened: size alone says little about length for low quality formats.
+   */
+  maxUnknownLengthAudioBytes: number;
+  /** A picture whose shorter side has fewer pixels than this is "too small to see", with no model call (S4). */
+  minImageSide: number;
   /** At most this many pictures and voice messages are opened per customer message batch. */
   maxImagesPerBatch: number;
   maxAudiosPerBatch: number;
@@ -35,6 +47,9 @@ export const DEFAULT_MEDIA_CONFIG: MediaConfig = {
   enabled: true,
   maxImageBytes: 4_000_000,
   maxAudioBytes: 2_500_000,
+  maxAudioSeconds: 120,
+  maxUnknownLengthAudioBytes: 600_000,
+  minImageSide: 64,
   maxImagesPerBatch: 2,
   maxAudiosPerBatch: 2,
   candidateLimit: 4,
@@ -51,6 +66,9 @@ type NumericKey = Exclude<keyof MediaConfig, "enabled" | "mp4AudioMime">;
 const NUMBER_ENV: Record<NumericKey, string> = {
   maxImageBytes: "MEDIA_MAX_IMAGE_BYTES",
   maxAudioBytes: "MEDIA_MAX_AUDIO_BYTES",
+  maxAudioSeconds: "MEDIA_MAX_AUDIO_SECONDS",
+  maxUnknownLengthAudioBytes: "MEDIA_MAX_UNKNOWN_LENGTH_AUDIO_BYTES",
+  minImageSide: "MEDIA_MIN_IMAGE_SIDE",
   maxImagesPerBatch: "MEDIA_MAX_IMAGES_PER_BATCH",
   maxAudiosPerBatch: "MEDIA_MAX_AUDIOS_PER_BATCH",
   candidateLimit: "MEDIA_CANDIDATE_LIMIT",

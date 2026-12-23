@@ -96,7 +96,7 @@ export function createCarrybeeAdapter(options: AdapterOptions): CourierAdapter {
         body,
         courier: NAME,
       });
-      if (!response.ok) throw failure(response, NAME, "book the parcel");
+      if (!response.ok) throw failure(response, NAME, "book the parcel", { write: true });
       if (isRecord(response.data) && response.data["error"] === true) {
         const reason = errorMessage(response);
         throw new CourierError("rejected", reason ? `CarryBee did not accept the parcel: ${reason}` : "CarryBee did not accept the parcel.");

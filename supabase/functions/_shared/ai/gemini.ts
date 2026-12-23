@@ -1,6 +1,7 @@
 // Gemini provider (Google AI Studio / Gemini API, generateContent with function calling).
 // Only this file knows Gemini's request and response format.
 import type { FetchLike } from "../embedding.ts";
+import { withJitter } from "../timeouts.ts";
 import type { LlmContent, LlmPart, LlmProvider, LlmRequest, LlmResponse } from "./types.ts";
 
 export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash";
@@ -37,7 +38,7 @@ interface GeminiCandidate {
 interface GeminiResponse {
   candidates?: GeminiCandidate[];
   promptFeedback?: { blockReason?: string };
-  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number; cachedContentTokenCount?: number };
 }
 
 const BLOCKING_FINISH = new Set(["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "IMAGE_SAFETY"]);
@@ -87,7 +88,7 @@ export class GeminiProvider implements LlmProvider {
     let response = await this.fetchFn(url, init);
     // Busy or rate-limited: wait a little and try again, up to two more times.
     for (let attempt = 0; attempt < 2 && (response.status === 429 || response.status >= 500); attempt++) {
-      await this.sleep(700 * (attempt + 1));
+      await this.sleep(withJitter(700 * (attempt + 1)));
       response = await this.fetchFn(url, init);
     }
     if (!response.ok) {
@@ -104,6 +105,8 @@ export function parseGeminiResponse(payload: GeminiResponse): LlmResponse {
     inputTokens: payload.usageMetadata?.promptTokenCount ?? 0,
     // Thinking tokens are billed like output tokens.
     outputTokens: (payload.usageMetadata?.candidatesTokenCount ?? 0) + (payload.usageMetadata?.thoughtsTokenCount ?? 0),
+    // Part of promptTokenCount that Gemini's implicit cache served. It makes the input cheaper, so it is worth watching.
+    cachedTokens: payload.usageMetadata?.cachedContentTokenCount ?? 0,
   };
 
   const empty = (blocked: string | null, finishReason: string | null): LlmResponse => ({

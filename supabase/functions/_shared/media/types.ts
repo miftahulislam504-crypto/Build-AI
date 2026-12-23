@@ -42,6 +42,10 @@ export type PictureOutcome =
   | { kind: "payment" }
   /** Not a product: a selfie, a chat screenshot, a damaged parcel, anything else. */
   | { kind: "other"; summary: string }
+  /** A picture that cannot be read well enough: too small, blurry, dark or cut off. The customer is asked for a better one. */
+  | { kind: "unclear"; reason: "too_small" | "poor_quality" }
+  /** Several different products in one picture: the customer is asked which one they mean. */
+  | { kind: "multiple" }
   | { kind: "failed"; reason: string };
 
 export interface PictureResult {
@@ -55,6 +59,8 @@ export type VoiceOutcome =
   | { kind: "transcript"; text: string; confidence: TranscriptConfidence; hasNumbers: boolean }
   /** Silence, noise or a language that could not be understood. */
   | { kind: "unclear"; heard: string }
+  /** Longer than the shop's assistant listens to. The customer is asked for a shorter one, or to write. */
+  | { kind: "too_long"; seconds: number | null; max: number }
   | { kind: "failed"; reason: string };
 
 export interface VoiceResult {

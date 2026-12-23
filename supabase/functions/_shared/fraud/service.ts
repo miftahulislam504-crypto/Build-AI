@@ -4,6 +4,7 @@
 // later change to the database function cannot widen what a shop sees (tested in service.test.ts).
 import { normalizeBdPhone } from "../ai/text.ts";
 import type { FraudDb, NetworkRisk } from "./types.ts";
+import { safeError } from "../log.ts";
 
 export type FraudLevel = "unknown" | "history" | "flagged";
 
@@ -104,7 +105,7 @@ export async function networkRiskFor(db: FraudDb, rawPhone: string): Promise<Net
     if (!found.ready || !found.valid) return null;
     return { flagged: found.flagged, delivered: found.delivered, cancelled: found.cancelled, returned: found.returned };
   } catch (error) {
-    console.error("fraud: network check failed", error instanceof Error ? error.message : "unknown error");
+    console.error("fraud: network check failed", safeError(error));
     return null;
   }
 }

@@ -15,8 +15,13 @@ export interface ChannelConfig {
   staleClaimSeconds: number;
   /** Messenger rejects text longer than 2000 characters; stay below it. */
   maxSendChars: number;
-  /** A failed event is tried this many times at most. */
+  /** A waiting message is tried this many times at most; then it becomes a dead letter and the owner is told (C3). */
   maxAttempts: number;
+  /** After a passing failure the wait before the next try is retryBaseSeconds, then doubles, up to retryMaxSeconds (C3). */
+  retryBaseSeconds: number;
+  retryMaxSeconds: number;
+  /** A customer message that has waited longer than this is not answered any more: the owner is told instead (C3). */
+  eventExpireMinutes: number;
   /** Reminders are never sent from nightStartHour until nightEndHour (Asia/Dhaka). Hard rule. */
   nightStartHour: number;
   nightEndHour: number;
@@ -24,6 +29,16 @@ export interface ChannelConfig {
   reminderWindowMarginMinutes: number;
   /** Done events are kept this long (for dedupe of Meta's retries), then deleted. */
   keepDoneEventsHours: number;
+  /** Failed events are kept this many days, so a problem found late can still be read and the message answered (R-11). */
+  keepFailedEventsDays: number;
+  /** A reply Meta did not take (rate limit, outage) is sent again this many times at most (R-04). */
+  replyRetryMax: number;
+  /** First wait before sending a refused reply again; it doubles each time (with a little jitter). */
+  replyRetryBaseSeconds: number;
+  /** After this many minutes an unsent reply is dropped: an old answer to a new situation does harm. */
+  replyRetryExpireMinutes: number;
+  /** One call to Meta (send, name lookup, webhook subscription) is cut off after this many milliseconds (R-07). */
+  metaTimeoutMs: number;
 }
 
 export const DEFAULT_CHANNEL_CONFIG: ChannelConfig = {
@@ -34,11 +49,21 @@ export const DEFAULT_CHANNEL_CONFIG: ChannelConfig = {
   stuckAfterSeconds: 20,
   staleClaimSeconds: 120,
   maxSendChars: 1900,
-  maxAttempts: 3,
+  // Six tries with waits of 30 s, 1, 2, 4 and 8 minutes cover a model outage of about a quarter of an hour. Three tries in
+  // as many minutes (the old setting) gave up before a short outage was over.
+  maxAttempts: 6,
+  retryBaseSeconds: 30,
+  retryMaxSeconds: 600,
+  eventExpireMinutes: 60,
   nightStartHour: 22,
   nightEndHour: 8,
   reminderWindowMarginMinutes: 30,
   keepDoneEventsHours: 48,
+  keepFailedEventsDays: 30,
+  replyRetryMax: 5,
+  replyRetryBaseSeconds: 60,
+  replyRetryExpireMinutes: 60,
+  metaTimeoutMs: 10_000,
 };
 
 const ENV_NAMES: Record<keyof ChannelConfig, string> = {
@@ -50,10 +75,18 @@ const ENV_NAMES: Record<keyof ChannelConfig, string> = {
   staleClaimSeconds: "CHANNEL_STALE_CLAIM_SECONDS",
   maxSendChars: "CHANNEL_MAX_SEND_CHARS",
   maxAttempts: "CHANNEL_MAX_ATTEMPTS",
+  retryBaseSeconds: "CHANNEL_RETRY_BASE_SECONDS",
+  retryMaxSeconds: "CHANNEL_RETRY_MAX_SECONDS",
+  eventExpireMinutes: "CHANNEL_EVENT_EXPIRE_MINUTES",
   nightStartHour: "CHANNEL_NIGHT_START_HOUR",
   nightEndHour: "CHANNEL_NIGHT_END_HOUR",
   reminderWindowMarginMinutes: "CHANNEL_REMINDER_WINDOW_MARGIN_MINUTES",
   keepDoneEventsHours: "CHANNEL_KEEP_DONE_EVENTS_HOURS",
+  keepFailedEventsDays: "CHANNEL_KEEP_FAILED_EVENTS_DAYS",
+  replyRetryMax: "CHANNEL_REPLY_RETRY_MAX",
+  replyRetryBaseSeconds: "CHANNEL_REPLY_RETRY_BASE_SECONDS",
+  replyRetryExpireMinutes: "CHANNEL_REPLY_RETRY_EXPIRE_MINUTES",
+  metaTimeoutMs: "CHANNEL_META_TIMEOUT_MS",
 };
 
 export function loadChannelConfig(get: (name: string) => string | undefined): ChannelConfig {
@@ -64,6 +97,11 @@ export function loadChannelConfig(get: (name: string) => string | undefined): Ch
     const value = Number(raw);
     if (Number.isFinite(value) && value >= 0) config[key] = value;
   }
+  // At least one try, and a wait that can grow.
+  if (config.maxAttempts < 1) config.maxAttempts = DEFAULT_CHANNEL_CONFIG.maxAttempts;
+  if (config.retryBaseSeconds < 1) config.retryBaseSeconds = DEFAULT_CHANNEL_CONFIG.retryBaseSeconds;
+  if (config.retryMaxSeconds < config.retryBaseSeconds) config.retryMaxSeconds = config.retryBaseSeconds;
+  if (config.eventExpireMinutes < 5) config.eventExpireMinutes = DEFAULT_CHANNEL_CONFIG.eventExpireMinutes;
   // Messenger text limit is 2000; never let a setting go above a safe size.
   if (config.maxSendChars > 1950 || config.maxSendChars < 200) config.maxSendChars = DEFAULT_CHANNEL_CONFIG.maxSendChars;
   return config;

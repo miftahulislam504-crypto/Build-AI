@@ -9,14 +9,16 @@
 //
 // The plan is written by a background job (EdgeRuntime.waitUntil). The app reads the plan's row from
 // ad_plans (row level security: the owner's own) until its status is "done" or "failed".
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { emailConfigFromEnv } from "../_shared/ai/notify.ts";
 import { GeminiProvider, geminiConfigFromEnv } from "../_shared/ai/gemini.ts";
+import { meteredLlm, supabaseUsageSink } from "../_shared/ai/metering.ts";
 import { adPlanGeminiConfig, adPlanLimits } from "../_shared/adplan/config.ts";
 import { createSupabaseAdPlanDb } from "../_shared/adplan/db.ts";
 import { notifyAdPlan } from "../_shared/adplan/notify.ts";
 import { start, status } from "../_shared/adplan/service.ts";
 import { authenticateOwner, CORS, json } from "../_shared/http.ts";
+import { safeError } from "../_shared/log.ts";
 
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -44,7 +46,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const deps = {
     db,
     // One model call may take a long time with deep reasoning; it is cut off after callTimeoutMs.
-    llm: gemini ? new GeminiProvider(gemini, (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(limits.callTimeoutMs) })) : null,
+    llm: gemini
+      ? meteredLlm(
+          new GeminiProvider(gemini, (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(limits.callTimeoutMs) })),
+          supabaseUsageSink(sb),
+          "ad_plan",
+          auth.shopId,
+        )
+      : null,
     now: () => new Date(),
     maxOutputTokens: limits.maxOutputTokens,
     budgetMs: limits.budgetMs,
@@ -78,7 +87,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
     return json(400, { ok: false, error: "Unknown action." });
   } catch (error) {
-    console.error("ad-plan failed:", error instanceof Error ? error.message.slice(0, 200) : "unknown error");
+    console.error("ad-plan failed:", safeError(error));
     return json(500, { ok: false, error: "That did not work. Please try again." });
   }
 });

@@ -124,7 +124,7 @@ export function createRedxAdapter(options: AdapterOptions): CourierAdapter {
         body,
         courier: NAME,
       });
-      if (!response.ok) throw failure(response, NAME, "book the parcel");
+      if (!response.ok) throw failure(response, NAME, "book the parcel", { write: true });
       const id = str(pick(response.data, "tracking_id")) ?? str(deepFind(response.data, ["tracking_id"]));
       if (id === null) throw new CourierError("unexpected", "RedX answered, but did not send a tracking id. Check your RedX panel before booking again.", { ambiguous: true });
       return { consignmentId: id, trackingCode: id, statusRaw: "pickup-pending", statusLabel: redxStatus("pickup-pending").label, deliveryFee: null };

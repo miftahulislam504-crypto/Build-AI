@@ -161,6 +161,38 @@ function countContext(text: string, start: number, end: number): "count" | "ambi
   return null;
 }
 
+// Money amounts: a number written as a price (R-01, R-02). The guard holds these to a stricter rule than
+// other numbers: they must come from this turn's shop data, never from what the customer typed or from an
+// older reply. Currency marks and price words decide which numbers are meant as money.
+const CURRENCY_AFTER = /^\s*(?:টাকা|টাকায়|টাকার|টাকাই|৳|\/-|tk\b|taka\b|bdt\b|tk\.|rs\b)/i;
+const CURRENCY_BEFORE = /(?:৳|\btk\.?|\bbdt|\brs\.?)\s*$/i;
+const PRICE_WORD_BEFORE =
+  /(?:দাম|দামটা|মূল্য|মূল্যটা|মোট|সর্বমোট|সাবটোটাল|চার্জ|ডেলিভারি|ছাড়|ডিসকাউন্ট|অগ্রিম|বিল|ভাড়া|price|cost|total|subtotal|charge|fee|discount|advance|bill)\s*(?:হবে|হলো|এখন|মাত্র|ছিল|is|are|will be|:|=|-)?\s*$/i;
+
+/** The amounts in the text that are written as money, as numbers. Phones, times and dates are left out. */
+export function extractMoneyClaims(text: string): number[] {
+  let work = toAsciiDigits(text);
+  work = work.replace(PHONE_IN_TEXT, " ");
+  work = work.replace(/\b\d{1,2}[:.]\d{2}\b/g, " ").replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, " ");
+
+  const found: number[] = [];
+  for (const m of work.matchAll(/\d[\d,]*(?:\.\d+)?/g)) {
+    const raw = m[0];
+    const at = m.index ?? 0;
+    const before = work.slice(Math.max(0, at - 24), at);
+    const after = work.slice(at + raw.length, at + raw.length + 12);
+    const countLike = COUNT_UNITS.test(after) || TA_AFTER.test(after);
+    const isMoney = CURRENCY_AFTER.test(after) || CURRENCY_BEFORE.test(before) || (PRICE_WORD_BEFORE.test(before) && !countLike);
+    if (!isMoney) continue;
+    const pieces = /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(raw) ? [raw.replace(/,/g, "")] : raw.split(",").filter(Boolean);
+    for (const piece of pieces) {
+      const value = Number(piece);
+      if (Number.isFinite(value) && value > 0) found.push(value);
+    }
+  }
+  return found;
+}
+
 /** Every number written in the text, as digits or as a counting word. Used to build the allowed set. */
 export function collectNumbers(text: string): { numbers: Set<number>; phones: Set<string> } {
   const numbers = new Set<number>();
@@ -189,7 +221,13 @@ export function collectNumbers(text: string): { numbers: Set<number>; phones: Se
   return { numbers, phones };
 }
 
-/** Walks any JSON value and returns all numbers and phone-like strings in it. */
+/**
+ * Keys that hold identifiers or times. Their digits are not prices, stock or counts, so they must never make a number
+ * "allowed": a UUID such as 7b1e5042-... would otherwise allow the price 5042, and a timestamp would allow 2026 (S3, B3).
+ */
+const NOT_SHOP_NUMBERS = new Set(["id", "item_id", "variant_id", "updated_at", "checked_at", "created_at"]);
+
+/** Walks any JSON value and returns all numbers and phone-like strings in it. Identifier and time keys are skipped. */
 export function collectNumbersFromJson(value: unknown): { numbers: Set<number>; phones: Set<string> } {
   const numbers = new Set<number>();
   const phones = new Set<string>();
@@ -203,7 +241,9 @@ export function collectNumbersFromJson(value: unknown): { numbers: Set<number>; 
     } else if (Array.isArray(v)) {
       v.forEach(visit);
     } else if (v && typeof v === "object") {
-      Object.values(v as Record<string, unknown>).forEach(visit);
+      for (const [key, inner] of Object.entries(v as Record<string, unknown>)) {
+        if (!NOT_SHOP_NUMBERS.has(key)) visit(inner);
+      }
     }
   };
   visit(value);
@@ -213,4 +253,35 @@ export function collectNumbersFromJson(value: unknown): { numbers: Set<number>; 
 /** Whole numbers shown with thousands commas or not both equal the same value. */
 export function sameNumber(a: number, b: number): boolean {
   return Math.abs(a - b) < 0.005;
+}
+
+// ---------------------------------------------------------------------------
+// Durations (S3, B3): "৩ দিনের মধ্যে", "2-3 days", "দুই দিন". A delivery time is a promise, and a small number is
+// easy to miss for the number check, which only looks at counts and amounts. So every number written with a unit
+// of time is collected here and held to the shop's own data.
+// ---------------------------------------------------------------------------
+
+const DURATION_UNIT = "(?:দিনের|দিনে|দিন|ঘণ্টার|ঘণ্টায়|ঘণ্টা|ঘন্টার|ঘন্টায়|ঘন্টা|সপ্তাহের|সপ্তাহ|কর্মদিবস|কার্যদিবস|days?|hours?|hrs?|weeks?|working\\s+days?|din|dine|ghonta|ghontar)";
+const DURATION_DIGITS = new RegExp(
+  `(\\d+(?:\\.\\d+)?)(?:\\s*(?:-|–|—|to|থেকে)\\s*(\\d+(?:\\.\\d+)?))?\\s*${DURATION_UNIT}(?![\\p{L}\\p{M}])`,
+  "giu",
+);
+const DURATION_WORDS = new RegExp(`([\\p{L}\\p{M}]+)\\s+${DURATION_UNIT}(?![\\p{L}\\p{M}])`, "giu");
+
+/** The numbers written together with a unit of time, for example [2, 3] for "2-3 days" and [2] for "দুই দিন". */
+export function extractDurationClaims(text: string): number[] {
+  const ascii = toAsciiDigits(text);
+  const found: number[] = [];
+  for (const m of ascii.matchAll(DURATION_DIGITS)) {
+    for (const part of [m[1], m[2]]) {
+      if (part === undefined) continue;
+      const value = Number(part);
+      if (Number.isFinite(value)) found.push(value);
+    }
+  }
+  for (const m of ascii.matchAll(DURATION_WORDS)) {
+    const value = NUMBER_WORDS[m[1].toLowerCase()];
+    if (value !== undefined) found.push(value);
+  }
+  return found;
 }

@@ -87,8 +87,21 @@ test("function calls keep their thought signature and usage counts thinking toke
   });
   assert.deepEqual(parsed.functionCalls, [{ name: "search_items", args: { queries: ["x"] } }]);
   assert.equal(parsed.content.parts[0].thoughtSignature, "SIG");
-  assert.deepEqual(parsed.usage, { inputTokens: 120, outputTokens: 55 });
+  assert.deepEqual(parsed.usage, { inputTokens: 120, outputTokens: 55, cachedTokens: 0 });
   assert.equal(parsed.text, "");
+});
+
+test("tokens that Gemini served from its cache are reported, and stay part of the input count", () => {
+  const parsed = parseGeminiResponse({
+    candidates: [{ content: { parts: [{ text: "ok" }] }, finishReason: "STOP" }],
+    usageMetadata: { promptTokenCount: 5000, candidatesTokenCount: 30, cachedContentTokenCount: 4096 },
+  });
+  assert.deepEqual(parsed.usage, { inputTokens: 5000, outputTokens: 30, cachedTokens: 4096 });
+});
+
+test("a blocked answer still reports its usage, with no cached tokens when none are given", () => {
+  const parsed = parseGeminiResponse({ promptFeedback: { blockReason: "SAFETY" }, usageMetadata: { promptTokenCount: 10 } });
+  assert.deepEqual(parsed.usage, { inputTokens: 10, outputTokens: 0, cachedTokens: 0 });
 });
 
 test("thought parts are not part of the reply text", () => {

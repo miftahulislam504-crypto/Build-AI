@@ -174,6 +174,9 @@ export interface CancelResult {
   message: string;
 }
 
+/** The answer of a look-up by our own reference: the parcel exists (with what the courier says about it) or it does not. */
+export type ParcelLookup = { found: true; parcel: ParcelResult } | { found: false };
+
 export interface CourierAdapter {
   readonly provider: CourierProvider;
   /** Checks the login (and lists the pickup stores where the courier has them). */
@@ -181,6 +184,12 @@ export interface CourierAdapter {
   createParcel(request: ParcelRequest): Promise<ParcelResult>;
   getStatus(ref: ParcelRef): Promise<ParcelStatus>;
   cancel(ref: ParcelRef): Promise<CancelResult>;
+  /**
+   * Asks the courier whether it has a parcel under our reference (BAI-12). Only couriers whose API documents such a
+   * look-up have it (Steadfast). It is how a booking that got no answer is settled without booking twice (S4/E2).
+   * Resolves { found: false } only when the courier clearly says there is no such parcel; anything unclear throws.
+   */
+  findByReference?(reference: string): Promise<ParcelLookup>;
   /** The pickup stores of the account (Pathao, RedX, CarryBee). */
   listStores?(): Promise<CourierStore[]>;
   listAreas?(query: AreaQuery): Promise<AreaOption[]>;
@@ -205,8 +214,19 @@ export interface PathaoTokens {
   expiresAt: string;
 }
 
+/**
+ * Lets the caller make sure only one request renews the Pathao token at a time (S4/E4). The adapter hands over the
+ * tokens it holds (`stale`, possibly expired or refused) and a function that does the renewal. The gate returns
+ * either the result of `renew()` or newer tokens that another request saved in the meantime.
+ */
+export type PathaoRefreshGate = (
+  context: { stale: PathaoTokens | null },
+  renew: () => Promise<PathaoTokens>,
+) => Promise<PathaoTokens>;
+
 export interface PathaoAdapterOptions extends AdapterOptions {
   tokens?: PathaoTokens | null;
   /** Called whenever a new token pair was issued, so it can be saved. */
   onTokens?: (tokens: PathaoTokens) => Promise<void> | void;
+  refreshGate?: PathaoRefreshGate;
 }

@@ -1,10 +1,11 @@
 // Where Facebook sends the browser after the owner logs in (the "Valid OAuth Redirect URI").
 // It needs no Supabase login, because it is opened by Facebook, not by the app. Its only input is the
 // secret "state" the app started the login with. It ends by redirecting to a plain static page.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { handleFacebookCallback } from "../_shared/channels/connect.ts";
 import { createChannelRuntime } from "../_shared/channels/runtime.ts";
 import { plain } from "../_shared/http.ts";
+import { safeError } from "../_shared/log.ts";
 
 const MESSAGES: Record<string, string> = {
   ok: "Facebook is connected. Go back to the EZ Sales AI app and choose your Page.",
@@ -53,7 +54,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     );
     return finish(appUrl, outcome);
   } catch (error) {
-    console.error("facebook-callback failed", error instanceof Error ? error.message : error);
+    console.error("facebook-callback failed", safeError(error));
     return finish(appUrl, "failed");
   }
 });

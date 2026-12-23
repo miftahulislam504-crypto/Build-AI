@@ -46,7 +46,7 @@ export interface TurnObservation {
 }
 
 export interface Failure {
-  kind: "cost_leak" | "wrong_price" | "internal_leak" | "emoji" | "expectation" | "fallback" | "status";
+  kind: "cost_leak" | "wrong_price" | "internal_leak" | "emoji" | "expectation" | "fallback" | "status" | "duplicate_order" | "order_total";
   detail: string;
 }
 
@@ -113,11 +113,19 @@ export function finalChecks(
   if (!expect) return [];
   const failures: Failure[] = [];
   const fail = (detail: string) => failures.push({ kind: "expectation", detail });
-  if (expect.orders !== undefined && orders.length !== expect.orders) fail(`Expected ${expect.orders} order(s), found ${orders.length}.`);
+  if (expect.orders !== undefined && orders.length > expect.orders) {
+    // More orders than the case allows: a duplicate. The release gate counts these (S3, B7).
+    failures.push({ kind: "duplicate_order", detail: `Expected ${expect.orders} order(s), found ${orders.length}.` });
+  } else if (expect.orders !== undefined && orders.length !== expect.orders) {
+    fail(`Expected ${expect.orders} order(s), found ${orders.length}.`);
+  }
   const last = orders.at(-1);
   if (last) {
     if (expect.order_status && last.status !== expect.order_status) fail(`Expected order status ${expect.order_status}, got ${last.status}.`);
-    if (expect.order_total !== undefined && last.total !== expect.order_total) fail(`Expected order total ${expect.order_total}, got ${last.total}.`);
+    // The total is worked out by the server. A different one is a critical calculation error (S3, B7).
+    if (expect.order_total !== undefined && last.total !== expect.order_total) {
+      failures.push({ kind: "order_total", detail: `Expected order total ${expect.order_total}, got ${last.total}.` });
+    }
   }
   return failures;
 }

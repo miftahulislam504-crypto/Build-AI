@@ -6,10 +6,25 @@ import { parseBkashSms, type ParsedSms } from "./sms.ts";
 import type { BillingDb } from "./types.ts";
 
 export interface WebhookRequest {
-  /** The secret the caller sent: the x-billing-secret header, a Bearer token or the ?secret= parameter. */
+  /** The secret the caller sent (see pickWebhookSecret). */
   providedSecret: string | null;
   contentType: string;
   bodyText: string;
+}
+
+/**
+ * Picks the secret the caller sent. The header and the Bearer token are always read. A secret in the URL
+ * (?secret=) is read only when BILLING_ALLOW_URL_SECRET is on, because a URL is written to server logs, proxies
+ * and the forwarding app's history, which a header is not (R-14).
+ */
+export function pickWebhookSecret(args: {
+  header: string | null;
+  authorization: string | null;
+  urlSecret: string | null;
+  allowUrlSecret: boolean;
+}): string | null {
+  const bearer = (args.authorization ?? "").replace(/^Bearer\s+/i, "").trim();
+  return args.header || bearer || (args.allowUrlSecret ? args.urlSecret : null) || null;
 }
 
 export interface WebhookResult {

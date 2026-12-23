@@ -6,13 +6,15 @@
 // Steps for a POST: check the signature on the raw body, read the events, let the ingest step decide
 // what may be stored (pause, schedule, limits and blocks stop messages here), answer 200 fast, then
 // let the worker run the AI turn in the background after the response has gone out.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { safeEqual, verifyMetaSignature } from "../_shared/channels/crypto.ts";
 import { ingestEvents } from "../_shared/channels/ingest.ts";
 import { createChannelRuntime } from "../_shared/channels/runtime.ts";
 import { parseMessengerPayload } from "../_shared/channels/webhook.ts";
 import { processConversation } from "../_shared/channels/worker.ts";
 import { plain } from "../_shared/http.ts";
+import { safeError } from "../_shared/log.ts";
+import { noteSecurityEvent } from "../_shared/ops/security_events.ts";
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined;
 
@@ -42,6 +44,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   // The signature covers the exact bytes Meta sent, so read the body as text first.
   const raw = await req.text();
   if (!(await verifyMetaSignature(raw, req.headers.get("x-hub-signature-256"), appSecret))) {
+    noteSecurityEvent(createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } }), "bad_signature", "messenger-webhook");
     return plain(401, "Bad signature.");
   }
 
@@ -49,6 +52,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
   try {
     body = JSON.parse(raw);
   } catch {
+    // A signed body that is not JSON: nothing to do and nothing to retry. Counted, never printed (C1).
+    console.log(JSON.stringify({ rejected: "invalid_json", bytes: raw.length }));
     return plain(200, "Ignored.");
   }
   const parsed = parseMessengerPayload(body);
@@ -69,11 +74,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
     );
   } catch (error) {
     // A 500 makes Meta try again later. Stored events are deduplicated, so a retry is safe.
-    console.error("messenger-webhook: ingest failed", error instanceof Error ? error.message : error);
+    console.error("messenger-webhook: ingest failed", safeError(error));
     return plain(500, "Try again.");
   }
   // Counts only. Message text and customer ids are never logged.
-  console.log(JSON.stringify({ events: parsed.events.length, stored: result.stored, silenced: result.silenced, skipped: result.skipped }));
+  console.log(JSON.stringify({ events: parsed.events.length, ignored: parsed.ignored, stored: result.stored, silenced: result.silenced, skipped: result.skipped }));
 
   if (result.conversationIds.length > 0) {
     const deps = runtime.workerDeps();
@@ -83,7 +88,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const work = Promise.allSettled(
         result.conversationIds.map((id) =>
           processConversation(deps, id).catch((error) => {
-            console.error("messenger-webhook: worker failed", error instanceof Error ? error.message : error);
+            console.error("messenger-webhook: worker failed", safeError(error));
           })
         ),
       );

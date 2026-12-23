@@ -11,7 +11,7 @@
 // POST {action: "update_settings", channel_id, wa_mode?: "ads_only" | "ads_and_direct", ...}
 // POST {action: "disconnect", channel_id}                      -> {ok, unsubscribed}
 // POST {action: "block" | "unblock", conversation_id}          -> {ok}
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { parseSettingsPatch } from "../_shared/channels/controls.ts";
 import {
   type ConnectDeps,
@@ -31,6 +31,7 @@ import {
 } from "../_shared/whatsapp/connect.ts";
 import { createChannelRuntime } from "../_shared/channels/runtime.ts";
 import { authenticateOwner, CORS, json, UUID } from "../_shared/http.ts";
+import { safeError } from "../_shared/log.ts";
 
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -224,7 +225,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         return json(400, { error: "Unknown action." });
     }
   } catch (error) {
-    console.error("channels failed", error instanceof Error ? error.message : error);
+    console.error("channels failed", safeError(error));
     return json(500, { error: "Something went wrong. Try again." });
   }
 });

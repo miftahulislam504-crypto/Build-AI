@@ -7,6 +7,7 @@ import {
   type ChannelDb,
   type ChannelEventRecord,
   type ChannelRecord,
+  type DeadLetterEvent,
   type DueReminder,
   type NewChannelEvent,
   type OAuthStateRecord,
@@ -256,7 +257,7 @@ export function createSupabaseChannelDb(sb: SupabaseLike): ChannelDb {
       if (error) fail("Could not finish the events", error);
     },
 
-    async releaseEvents(events: ChannelEventRecord[], countAttempt: boolean): Promise<void> {
+    async releaseEvents(events: ChannelEventRecord[], countAttempt: boolean, retryAt?: string | null): Promise<void> {
       for (const event of events) {
         const { error } = await sb
           .from("channel_events")
@@ -264,17 +265,40 @@ export function createSupabaseChannelDb(sb: SupabaseLike): ChannelDb {
             status: "pending",
             claim_token: null,
             attempts: countAttempt ? event.attempts : Math.max(event.attempts - 1, 0),
+            next_attempt_at: retryAt ?? null,
           })
           .eq("id", event.id);
         if (error) fail("Could not put the events back", error);
       }
     },
 
-    async stuckConversations(limit: number): Promise<string[]> {
-      const { data, error } = await sb.rpc("channel_stuck_conversations", { p_older_than_seconds: 20, p_limit: limit });
+    async stuckConversations(limit: number, maxAttempts = 6): Promise<string[]> {
+      const { data, error } = await sb.rpc("channel_stuck_conversations", {
+        p_older_than_seconds: 20,
+        p_limit: limit,
+        p_max_attempts: maxAttempts,
+      });
       if (error) fail("Could not find waiting conversations", error);
       // deno-lint-ignore no-explicit-any
       return ((data ?? []) as any[]).map((r) => r.conversation_id as string);
+    },
+
+    async deadLetterEvents(args: { maxAttempts: number; expireMinutes: number }): Promise<DeadLetterEvent[]> {
+      const { data, error } = await sb.rpc("channel_dead_letter", {
+        p_max_attempts: args.maxAttempts,
+        p_expire_minutes: args.expireMinutes,
+      });
+      if (error) fail("Could not close the messages that could not be answered", error);
+      // deno-lint-ignore no-explicit-any
+      return ((data ?? []) as any[]).map((r) => ({
+        id: r.id as string,
+        shopId: r.shop_id as string,
+        channelId: r.channel_id as string,
+        conversationId: r.conversation_id as string,
+        attempts: Number(r.attempts ?? 0),
+        text: (r.old_text as string | null) ?? null,
+        reason: String(r.reason ?? "gave_up"),
+      }));
     },
 
     async dueReminders(now: Date, limit: number): Promise<DueReminder[]> {
@@ -284,17 +308,21 @@ export function createSupabaseChannelDb(sb: SupabaseLike): ChannelDb {
       return ((data ?? []) as any[]).map((r) => ({ conversationId: r.conversation_id, channelId: r.channel_id, shopId: r.shop_id }));
     },
 
-    async cleanup(now: Date, keepDoneHours: number): Promise<{ states: number; events: number }> {
+    async cleanup(now: Date, keepDoneHours: number, keepFailedHours: number): Promise<{ states: number; events: number }> {
       const states = await sb.from("oauth_states").delete({ count: "exact" }).lt("expires_at", now.toISOString());
       if (states.error) fail("Could not clean up login states", states.error);
       const cutoff = new Date(now.getTime() - keepDoneHours * 3600_000).toISOString();
       const events = await sb
         .from("channel_events")
         .delete({ count: "exact" })
-        .in("status", ["done", "skipped", "failed"])
+        .in("status", ["done", "skipped"])
         .lt("processed_at", cutoff);
       if (events.error) fail("Could not clean up old events", events.error);
-      return { states: states.count ?? 0, events: events.count ?? 0 };
+      // Failed events are the dead letters: kept longer so they can be read and answered by hand.
+      const failedCutoff = new Date(now.getTime() - keepFailedHours * 3600_000).toISOString();
+      const failed = await sb.from("channel_events").delete({ count: "exact" }).eq("status", "failed").lt("processed_at", failedCutoff);
+      if (failed.error) fail("Could not clean up old failed events", failed.error);
+      return { states: states.count ?? 0, events: (events.count ?? 0) + (failed.count ?? 0) };
     },
 
     async createOAuthState(args): Promise<OAuthStateRecord> {

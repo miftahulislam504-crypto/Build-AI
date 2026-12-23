@@ -3,11 +3,12 @@
 //
 // POST {action: "message_customer", order_id, text}
 //   -> {status: "sent" | "not_found" | "invalid" | "no_chat" | "expired" | "error", reason?, phone?}
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { notifyOwnerChannelBroken } from "../_shared/ai/notify.ts";
 import { createChannelRuntime } from "../_shared/channels/runtime.ts";
 import { deliverToConversation } from "../_shared/channels/worker.ts";
 import { sendOrderMessage } from "../_shared/orders/message.ts";
+import { safeError } from "../_shared/log.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -135,7 +136,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     );
     return json(200, result);
   } catch (error) {
-    console.error("order-actions failed", error instanceof Error ? error.message : error);
+    console.error("order-actions failed", safeError(error));
     return json(500, { error: "Could not send the message. Try again." });
   }
 });

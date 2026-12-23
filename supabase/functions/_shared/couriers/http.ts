@@ -20,6 +20,11 @@ export interface RequestOptions {
   /** A read may be tried once more after a gateway error. A booking never is: it could book twice. */
   retry?: boolean;
   sleep?: (ms: number) => Promise<void>;
+  /**
+   * False for a call that changes nothing on the courier's side even though it is a POST (a login). A lost answer
+   * to such a call says nothing about a parcel, so it is not "ambiguous". Default: every call but a GET.
+   */
+  sideEffects?: boolean;
 }
 
 const RETRY_STATUS = new Set([502, 503, 504]);
@@ -42,7 +47,7 @@ export async function requestJson(fetchFn: HttpFetch, url: string, options: Requ
       }
       throw new CourierError("unavailable", `Could not reach ${options.courier}. Check again in a few minutes.`, {
         // A write that got no answer may still have been processed.
-        ambiguous: options.method !== "GET",
+        ambiguous: options.sideEffects ?? options.method !== "GET",
       });
     }
     const text = await response.text().catch(() => "");
@@ -140,8 +145,21 @@ export function errorMessage(response: JsonResponse): string | null {
   return [...new Set(parts)].join(" ").slice(0, 200);
 }
 
-/** Turns a failed answer into a CourierError of the right kind. */
-export function failure(response: JsonResponse, courier: string, what: string): CourierError {
+/**
+ * HTTP codes that do NOT prove a booking was left unprocessed. A gateway that gives up (502, 504) or a server that
+ * fails half way (500) may have made the parcel first. 503 and 429 are the courier saying "not now, nothing done".
+ */
+const MAYBE_PROCESSED = new Set([500, 502, 504]);
+
+export function mayHaveBeenProcessed(status: number): boolean {
+  return MAYBE_PROCESSED.has(status) || (status >= 505 && status <= 599);
+}
+
+/**
+ * Turns a failed answer into a CourierError of the right kind. Pass { write: true } for a booking (a call that
+ * makes a parcel): a server error is then "ambiguous", because the parcel may exist even though no good answer came.
+ */
+export function failure(response: JsonResponse, courier: string, what: string, options: { write?: boolean } = {}): CourierError {
   const reason = errorMessage(response);
   if (response.status === 401 || response.status === 403) {
     return new CourierError("auth", `${courier} did not accept the saved login. Connect ${courier} again.`, { status: response.status });
@@ -150,6 +168,13 @@ export function failure(response: JsonResponse, courier: string, what: string): 
     return new CourierError("unavailable", `${courier} is busy right now. Try again in a minute.`, { status: response.status });
   }
   if (response.status >= 500) {
+    if (options.write === true && mayHaveBeenProcessed(response.status)) {
+      return new CourierError(
+        "unavailable",
+        `${courier} had a problem (error ${response.status}) while booking, so the parcel may or may not exist. Look in your ${courier} panel before you book again.`,
+        { status: response.status, ambiguous: true },
+      );
+    }
     return new CourierError("unavailable", `${courier} is not working right now (error ${response.status}). Try again later.`, { status: response.status });
   }
   if (response.status === 400 || response.status === 422) {

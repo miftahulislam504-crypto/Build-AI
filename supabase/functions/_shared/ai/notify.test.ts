@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_AI_CONFIG } from "./config.ts";
-import { newOrdersEmail, notifyOwnerAboutOrders, type NotifyDeps } from "./notify.ts";
+import { newOrdersEmail, notifyOwnerAboutOrders, parcelEmail, type NotifyDeps } from "./notify.ts";
 import { makeDb, PANJABI_ID, TEST_SHOP } from "./testing/fixtures.ts";
 import type { MemoryDb } from "./testing/memory_db.ts";
 import type { NewOrder, OrderNotice, ShopContext } from "./types.ts";
@@ -127,4 +127,19 @@ test("order alert: no owner email address means nothing is sent and the order st
   assert.deepEqual(result, { sent: false, reason: "no_owner_email" });
   assert.equal(sent.length, 0);
   assert.equal(db.orders[0].ownerNotifiedAt, null);
+});
+
+test("parcel email: a cancel for a parcel that is out never says the stock is back (R-18)", () => {
+  const requested = parcelEmail("Rahim Store", 12, "Steadfast", "cancel_requested", "Cancelled", "");
+  assert.match(requested.subject, /not back yet/);
+  assert.match(requested.text, /stays In transit/);
+  assert.match(requested.text, /mark the order as Returned/);
+  assert.doesNotMatch(requested.text, /stock is back in your inventory/);
+});
+
+test("parcel email: a parcel that really came back, or a cancel before pickup, still says the stock is back", () => {
+  const returned = parcelEmail("Rahim Store", 12, "Steadfast", "returned", "Returned to you", "");
+  assert.match(returned.text, /stock is back in your inventory/);
+  const cancelled = parcelEmail("Rahim Store", 12, "Steadfast", "cancelled", "Cancelled", "");
+  assert.match(cancelled.text, /stock is back in your inventory/);
 });

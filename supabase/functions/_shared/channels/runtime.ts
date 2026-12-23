@@ -1,5 +1,6 @@
 // Wires the channel layer to real services from environment settings. Used by the Edge Functions;
 // the pieces it joins are tested separately.
+import { withTimeout } from "../timeouts.ts";
 import { createRuntime, type AiRuntime } from "../ai/runtime.ts";
 import {
   notifyOwnerAboutOrders,
@@ -57,10 +58,12 @@ export function createChannelRuntime(
   const config = loadChannelConfig(env);
   const mediaConfig = loadMediaConfig(env);
   const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-  const messenger = meta ? createMessengerApi(fetchFn, meta.graphVersion, sleep, config.maxSendChars) : null;
+  // R-07: a call to Meta that hangs is cut off, so a worker is never held until its lock runs out.
+  const metaFetch = withTimeout(fetchFn, config.metaTimeoutMs);
+  const messenger = meta ? createMessengerApi(metaFetch, meta.graphVersion, sleep, config.maxSendChars) : null;
   const wa = createSupabaseWhatsAppDb(sb);
   const waConfig = loadWhatsAppConfig(env);
-  const whatsapp = meta ? createWhatsAppApi(fetchFn, (url, init) => fetch(url, init), meta, sleep, config.maxSendChars) : null;
+  const whatsapp = meta ? createWhatsAppApi(metaFetch, (url, init) => fetch(url, init), meta, sleep, config.maxSendChars) : null;
   const signup = meta ? signupConfigFromEnv(env, meta.appId, meta.graphVersion) : null;
   // The owner is told once when the free allowance runs low, and once when direct chats stop.
   const waNotify: NonNullable<WhatsAppWorkerDeps["notify"]> = async (channel, kind, usage) => {

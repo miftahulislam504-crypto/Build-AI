@@ -5,7 +5,7 @@
 import { bengaliShare } from "../ai/text.ts";
 import { dhakaDay } from "../ai/config.ts";
 import { runTurn, type TurnDeps } from "../ai/pipeline.ts";
-import type { ConversationRecord, ShopContext } from "../ai/types.ts";
+import type { ConversationRecord, MessageDelivery, OwnerQuestionRecord, ShopContext } from "../ai/types.ts";
 import type { MediaDownloader, MediaResolver } from "../media/process.ts";
 import type { WhatsAppConfig } from "../whatsapp/config.ts";
 import { adHint } from "../whatsapp/ad_hint.ts";
@@ -14,6 +14,7 @@ import type { WhatsAppApi, WhatsAppDb } from "../whatsapp/types.ts";
 import type { ChannelConfig } from "./config.ts";
 import { channelBlockReason, isNight } from "./controls.ts";
 import type { ChannelDb, ChannelEventRecord, ChannelRecord, MessengerApi, SendOutcome } from "./types.ts";
+import { safeError } from "../log.ts";
 
 /** What the worker needs to answer on WhatsApp (Phase 6). Without it WhatsApp channels are skipped. */
 export interface WhatsAppWorkerDeps {
@@ -90,6 +91,71 @@ async function finish(deps: WorkerDeps, events: ChannelEventRecord[], status: "d
   await deps.channels.finishEvents(events.map((e) => e.id), status, reason);
 }
 
+/** Errors a new try cannot fix (the shop or the chat is gone). They are closed at once, without waiting. */
+const PERMANENT_TURN_ERRORS = new Set(["shop_not_found", "conversation_not_found"]);
+
+/**
+ * When to try a waiting message again after a passing failure: retryBaseSeconds, then double each time, up to
+ * retryMaxSeconds, with up to 20 percent jitter so many chats do not come back at the same moment (C3).
+ */
+export function nextEventRetryAt(config: ChannelConfig, now: Date, attempt: number, random: () => number = Math.random): string {
+  const seconds = Math.min(config.retryBaseSeconds * 2 ** Math.max(attempt - 1, 0), config.retryMaxSeconds) * (1 + random() * 0.2);
+  return new Date(now.getTime() + seconds * 1000).toISOString();
+}
+
+/**
+ * A customer message the AI gave up on is never dropped without a word: the owner gets a question that says so
+ * (the app list and the usual email), with the customer's words, and answers by hand. At most three open questions
+ * per chat. Returns how many chats the owner was told about. Never throws: telling the owner must not hide the
+ * failure it reports.
+ */
+async function askOwnerToAnswerByHand(
+  deps: WorkerDeps,
+  lost: Array<{ shopId: string; conversationId: string; text: string | null }>,
+): Promise<number> {
+  const db = deps.turn.db;
+  const created = new Map<string, OwnerQuestionRecord[]>();
+  const seen = new Set<string>();
+  let told = 0;
+  for (const item of lost) {
+    if (seen.has(item.conversationId)) continue;
+    seen.add(item.conversationId);
+    try {
+      const open = await db.listOpenQuestions(item.conversationId);
+      if (open.length >= 3) continue;
+      const words = (item.text ?? "").trim();
+      const record = await db.createOwnerQuestion({
+        shopId: item.shopId,
+        conversationId: item.conversationId,
+        reason: "other",
+        question: `The AI could not answer a customer message after several tries (a system problem, not the customer's fault). Please reply to the customer by hand${words ? `: ${words.slice(0, 400)}` : "."}`,
+        customerMessage: words ? words.slice(0, 1000) : null,
+      });
+      created.set(item.shopId, [...(created.get(item.shopId) ?? []), record]);
+      told++;
+    } catch (error) {
+      console.error("could not tell the owner about a lost message", safeError(error));
+    }
+  }
+  if (deps.turn.onOwnerQuestions) {
+    for (const [shopId, questions] of created) {
+      try {
+        const shop = await db.getShop(shopId);
+        if (shop) await deps.turn.onOwnerQuestions(shop, questions);
+      } catch (error) {
+        console.error("could not email the owner about a lost message", safeError(error));
+      }
+    }
+  }
+  return told;
+}
+
+/** Closes events as failed (a dead letter) and tells the owner. */
+async function giveUp(deps: WorkerDeps, events: ChannelEventRecord[], reason: string): Promise<void> {
+  await finish(deps, events, "failed", reason);
+  await askOwnerToAnswerByHand(deps, events.map((e) => ({ shopId: e.shopId, conversationId: e.conversationId, text: e.text })));
+}
+
 async function handleBrokenToken(deps: DeliverDeps, channel: ChannelRecord, message: string) {
   await deps.channels.setChannelError(channel.id, message, true);
   if (channel.status === "connected" && deps.onChannelBroken) await deps.onChannelBroken(channel, message).catch(() => {});
@@ -137,7 +203,7 @@ async function sendThroughChannel(
         conversationId,
       );
     } catch (error) {
-      console.error("whatsapp usage bookkeeping failed", error instanceof Error ? error.message : error);
+      console.error("whatsapp usage bookkeeping failed", safeError(error));
     }
   }
   return outcome;
@@ -155,6 +221,37 @@ async function whatsappBlockReason(deps: WorkerDeps, channel: ChannelRecord, con
     await enforceFreeLimit({ db: wa.db, config: wa.config, now: deps.now, notify: wa.notify }, channel, usage).catch(() => {});
   }
   return decision.reason;
+}
+
+/** Why a reply may not go out right now (channel paused, schedule, disconnected; chat blocked or taken over), or null. */
+async function sendBlockReason(deps: WorkerDeps, channelId: string, conversationId: string): Promise<string | null> {
+  const channel = await deps.channels.getChannel(channelId);
+  const blocked = channel ? channelBlockReason(channel, deps.now()) : "not_connected";
+  if (!channel || blocked) return blocked ?? "not_connected";
+  if (channel.type === "whatsapp") {
+    const reason = await whatsappBlockReason(deps, channel, conversationId);
+    if (reason) return reason;
+  }
+  const conversation = await deps.turn.db.getConversation(conversationId);
+  if (!conversation || conversation.blocked) return "blocked";
+  if (conversation.silentUntil && new Date(conversation.silentUntil).getTime() > deps.now().getTime()) return "owner_is_chatting";
+  return null;
+}
+
+/** Marks how a reply left the system. Never throws: bookkeeping must not undo a send. */
+async function markReply(deps: WorkerDeps, messageId: string | null | undefined, delivery: MessageDelivery): Promise<void> {
+  if (!messageId) return;
+  try {
+    await deps.turn.db.setMessageDelivery(messageId, delivery);
+  } catch (error) {
+    console.error("could not mark the reply", safeError(error));
+  }
+}
+
+/** When to send a refused reply again: the wait doubles each attempt, with up to 20 percent jitter. */
+function nextRetryAt(deps: WorkerDeps, attempt: number): string {
+  const seconds = Math.min(deps.config.replyRetryBaseSeconds * 2 ** (attempt - 1), 1800) * (1 + Math.random() * 0.2);
+  return new Date(deps.now().getTime() + seconds * 1000).toISOString();
 }
 
 async function handleBatch(deps: WorkerDeps, events: ChannelEventRecord[]): Promise<BatchOutcome> {
@@ -207,10 +304,17 @@ async function handleBatch(deps: WorkerDeps, events: ChannelEventRecord[]): Prom
     if (state && !state.fepRepliedAt) turnHint = adHint(state.adRef);
   }
 
+  // The same waiting events always give the same key, so a retried turn finds its first customer message (R-05).
+  const ids = events.map((e) => e.id).sort();
+  const messageKey = `${ids.length}:${ids[0]}:${ids[ids.length - 1]}`;
+
   const result = await runTurn(deps.turn, {
     shopId: first.shopId,
     conversationId: first.conversationId,
     text,
+    messageKey,
+    // R-03: asked once the reply is written, before it is saved or counted.
+    beforeSend: () => sendBlockReason(deps, channel.id, first.conversationId),
     ...(media ? { media } : {}),
     ...(turnHint ? { turnHint } : {}),
   });
@@ -221,11 +325,19 @@ async function handleBatch(deps: WorkerDeps, events: ChannelEventRecord[]): Prom
   }
 
   if (result.status === "error") {
-    if (events.some((e) => e.attempts >= deps.config.maxAttempts)) {
-      await finish(deps, events, "failed", result.reason ?? "error");
+    const reason = result.reason ?? "error";
+    const expireMs = deps.config.eventExpireMinutes * 60_000;
+    const permanent = PERMANENT_TURN_ERRORS.has(reason);
+    const exhausted = events.some((e) => e.attempts >= deps.config.maxAttempts);
+    const expired = events.some((e) => deps.now().getTime() - new Date(e.createdAt).getTime() > expireMs);
+    if (permanent || exhausted || expired) {
+      // C3: no more tries. The message becomes a dead letter and the owner is asked to answer by hand.
+      await giveUp(deps, events, `gave_up: ${reason}`);
       return "failed";
     }
-    await deps.channels.releaseEvents(events, true);
+    // A passing failure (model outage, timeout): wait longer after every try.
+    const attempt = Math.max(...events.map((e) => e.attempts));
+    await deps.channels.releaseEvents(events, true, nextEventRetryAt(deps.config, deps.now(), attempt));
     return "retry";
   }
 
@@ -240,11 +352,27 @@ async function handleBatch(deps: WorkerDeps, events: ChannelEventRecord[]): Prom
     return "failed";
   }
 
-  // The reply is already saved and counted by the pipeline. If Meta refuses it, the owner can see
-  // the failed event in the logs and the channel shows the error.
+  // R-03, the last look: saving and counting the reply took a moment. If the owner paused, switched the schedule
+  // or started writing meanwhile, the reply stays unsent and the transcript says so.
+  const lateBlock = await sendBlockReason(deps, channel.id, conversation.id);
+  if (lateBlock) {
+    await markReply(deps, result.replyMessageId, { state: "failed", attempts: 0, error: `not sent: ${lateBlock}` });
+    await finish(deps, events, "skipped", lateBlock);
+    return "skipped";
+  }
+
+  // The reply is already saved and counted by the pipeline. When Meta takes it, nothing more is needed.
   const outcome = await sendThroughChannel(deps, channel, conversation.customerRef, result.reply, conversation.id);
   if (!outcome.ok) {
-    await finish(deps, events, "failed", `${outcome.kind}: ${outcome.message}`);
+    const why = `${outcome.kind}: ${outcome.message}`;
+    if (outcome.retryable && result.replyMessageId) {
+      // R-04: a rate limit or an outage passes. Keep this same reply and send it again later: no new AI call.
+      await markReply(deps, result.replyMessageId, { state: "pending", attempts: 1, nextAt: nextRetryAt(deps, 1), error: why });
+      await finish(deps, events, "done", `reply_pending: ${why}`);
+      return "retry";
+    }
+    await markReply(deps, result.replyMessageId, { state: "failed", attempts: 1, error: why });
+    await finish(deps, events, "failed", why);
     return "failed";
   }
   await finish(deps, events, "done");
@@ -446,16 +574,123 @@ export async function sendDueReminders(deps: WorkerDeps, limit = 50): Promise<Re
 // Sweep: the safety net that cron runs every minute
 // ---------------------------------------------------------------------------
 
+export interface ReplyRetrySummary {
+  sent: number;
+  failed: number;
+  waiting: number;
+}
+
+/**
+ * Sends again the replies Meta refused for a passing reason (R-04). The reply is the one already written and
+ * saved, so there is no new AI call and no new usage. A reply is dropped (and shown as not delivered) when it is
+ * too old, when anything was written in the chat after it, when the owner paused or took over, or when Meta
+ * refuses it for a lasting reason.
+ */
+export async function retryPendingReplies(deps: WorkerDeps, limit = 20): Promise<ReplyRetrySummary> {
+  const summary: ReplyRetrySummary = { sent: 0, failed: 0, waiting: 0 };
+  const ai = deps.turn.db;
+  const now = deps.now();
+  const pending = await ai.listPendingReplies(limit);
+
+  for (const reply of pending) {
+    if (reply.nextAt && new Date(reply.nextAt).getTime() > now.getTime()) {
+      summary.waiting++;
+      continue;
+    }
+    const drop = async (reason: string): Promise<void> => {
+      await markReply(deps, reply.messageId, { state: "failed", attempts: reply.attempts, error: `not sent: ${reason}` });
+      summary.failed++;
+    };
+
+    if (now.getTime() - new Date(reply.createdAt).getTime() > deps.config.replyRetryExpireMinutes * 60_000) {
+      await drop("expired");
+      continue;
+    }
+    const conversation = await ai.getConversation(reply.conversationId);
+    if (!conversation || !conversation.channelId || !conversation.customerRef) {
+      await drop("conversation_gone");
+      continue;
+    }
+    // Anything newer in the chat means this reply is out of date: the newer message gets its own answer.
+    const [last] = await ai.loadMessages(conversation.id, 1);
+    if (!last || last.id !== reply.messageId) {
+      await drop("superseded");
+      continue;
+    }
+    const blocked = await sendBlockReason(deps, conversation.channelId, conversation.id);
+    if (blocked) {
+      await drop(blocked);
+      continue;
+    }
+    const channel = await deps.channels.getChannel(conversation.channelId);
+    if (!channel) {
+      await drop("not_connected");
+      continue;
+    }
+    if (!(await ai.claimConversation(conversation.id, 60))) {
+      summary.waiting++;
+      continue;
+    }
+    try {
+      const outcome = await sendThroughChannel(deps, channel, conversation.customerRef, reply.text, conversation.id);
+      if (outcome.ok) {
+        await markReply(deps, reply.messageId, { state: "sent", attempts: reply.attempts + 1 });
+        summary.sent++;
+      } else {
+        const attempts = reply.attempts + 1;
+        const why = `${outcome.kind}: ${outcome.message}`;
+        if (outcome.retryable && attempts < deps.config.replyRetryMax) {
+          await markReply(deps, reply.messageId, { state: "pending", attempts, nextAt: nextRetryAt(deps, attempts), error: why });
+          summary.waiting++;
+        } else {
+          await markReply(deps, reply.messageId, { state: "failed", attempts, error: why });
+          summary.failed++;
+        }
+      }
+    } finally {
+      await ai.releaseConversation(conversation.id).catch(() => {});
+    }
+  }
+  return summary;
+}
+
+export interface DeadLetterSummary {
+  /** Customer messages closed as dead letters in this sweep. */
+  events: number;
+  /** Chats whose owner was asked to answer by hand. */
+  ownerNotices: number;
+}
+
+/**
+ * Closes the waiting messages that used all their tries or waited too long, and asks the owner to answer them (C3).
+ * Without this step a message whose worker died on every try stayed "processing" for ever: nothing picked it up
+ * again and nothing told anyone.
+ */
+export async function deadLetterStuckEvents(deps: WorkerDeps): Promise<DeadLetterSummary> {
+  const dead = await deps.channels.deadLetterEvents({ maxAttempts: deps.config.maxAttempts, expireMinutes: deps.config.eventExpireMinutes });
+  if (dead.length === 0) return { events: 0, ownerNotices: 0 };
+  const ownerNotices = await askOwnerToAnswerByHand(
+    deps,
+    dead.map((d) => ({ shopId: d.shopId, conversationId: d.conversationId, text: d.text })),
+  );
+  return { events: dead.length, ownerNotices };
+}
+
 export interface SweepSummary {
   conversations: number;
   reminders: ReminderSummary;
+  replies: ReplyRetrySummary;
+  deadLetters: DeadLetterSummary;
   cleaned: { states: number; events: number };
 }
 
 export async function runSweep(deps: WorkerDeps): Promise<SweepSummary> {
-  const stuck = await deps.channels.stuckConversations(10);
+  // Dead letters first, so a message with no tries left is closed and reported before the sweep looks for work.
+  const deadLetters = await deadLetterStuckEvents(deps);
+  const stuck = await deps.channels.stuckConversations(10, deps.config.maxAttempts);
   await Promise.allSettled(stuck.map((id) => processConversation(deps, id, { debounce: false })));
+  const replies = await retryPendingReplies(deps);
   const reminders = await sendDueReminders(deps);
-  const cleaned = await deps.channels.cleanup(deps.now(), deps.config.keepDoneEventsHours);
-  return { conversations: stuck.length, reminders, cleaned };
+  const cleaned = await deps.channels.cleanup(deps.now(), deps.config.keepDoneEventsHours, deps.config.keepFailedEventsDays * 24);
+  return { conversations: stuck.length, reminders, replies, deadLetters, cleaned };
 }

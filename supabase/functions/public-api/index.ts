@@ -6,13 +6,16 @@
 //   PUT   /v1/items                create or update items by external_id (max 200 per call)
 //   PATCH /v1/items/stock          update stock and/or price by external_id
 //   POST  /v1/webhooks/stock       same as PATCH /v1/items/stock, for webhooks sent by a website
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { looksLikeApiKey, readApiKey, sha256Hex } from "../_shared/auth.ts";
+import { apiLimitsFromEnv, clientAddress, rateHit, readJsonBody } from "../_shared/ratelimit.ts";
 import { validateStockBody, validateUpsertBody } from "../_shared/validate.ts";
+import { noteSecurityEvent } from "../_shared/ops/security_events.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-api-key, content-type",
+  "Access-Control-Expose-Headers": "retry-after",
   "Access-Control-Allow-Methods": "GET, PUT, PATCH, POST, OPTIONS",
 };
 
@@ -23,8 +26,11 @@ function json(status: number, body: unknown): Response {
   });
 }
 
-function fail(status: number, message: string): Response {
-  return json(status, { error: message });
+function fail(status: number, message: string, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify({ error: message }), {
+    status,
+    headers: { ...CORS, "Content-Type": "application/json", ...headers },
+  });
 }
 
 Deno.serve(async (req: Request): Promise<Response> => {
@@ -45,6 +51,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
+  const limits = apiLimitsFromEnv((name) => Deno.env.get(name));
+
+  // R-13: count the request before the key is looked up, so guessing keys is slowed down too.
+  const address = await rateHit(db, `addr:${clientAddress(req.headers)}`, limits.perAddressPerMinute);
+  if (!address.allowed) return fail(429, "Too many requests. Try again shortly.", { "Retry-After": String(address.retryAfter) });
 
   const keyHash = await sha256Hex(apiKey);
   const { data: keyRow, error: keyError } = await db
@@ -55,9 +66,17 @@ Deno.serve(async (req: Request): Promise<Response> => {
     .maybeSingle();
 
   if (keyError) return fail(500, "Could not check the API key.");
-  if (!keyRow) return fail(401, "Missing or invalid API key.");
+  if (!keyRow) {
+    noteSecurityEvent(db, "access_denied", "public-api");
+    return fail(401, "Missing or invalid API key.");
+  }
 
   const shopId: string = keyRow.shop_id;
+
+  const perKey = await rateHit(db, `key:${keyRow.id}`, limits.perKeyPerMinute);
+  if (!perKey.allowed) {
+    return fail(429, `Too many requests for this API key (limit ${limits.perKeyPerMinute} a minute).`, { "Retry-After": String(perKey.retryAfter) });
+  }
 
   // Best effort, never blocks the request.
   db.from("shop_api_keys")
@@ -80,8 +99,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     if (req.method === "PUT" && route === "/items") {
-      const body = await req.json().catch(() => null);
-      const checked = validateUpsertBody(body);
+      const body = await readJsonBody(req, limits.maxBodyBytes);
+      if (!body.ok) return fail(body.status, body.error);
+      const checked = validateUpsertBody(body.value);
       if (!checked.ok) return fail(400, checked.error);
 
       const { data, error } = await db.rpc("import_items", {
@@ -97,8 +117,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
       (req.method === "PATCH" && route === "/items/stock") ||
       (req.method === "POST" && route === "/webhooks/stock")
     ) {
-      const body = await req.json().catch(() => null);
-      const checked = validateStockBody(body);
+      const body = await readJsonBody(req, limits.maxBodyBytes);
+      if (!body.ok) return fail(body.status, body.error);
+      const checked = validateStockBody(body.value);
       if (!checked.ok) return fail(400, checked.error);
 
       const { data, error } = await db.rpc("update_stock", {

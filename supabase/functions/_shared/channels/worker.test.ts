@@ -123,8 +123,8 @@ test("a message that arrives while the worker is busy is picked up by the same w
   assert.deepEqual(h.channels.events.map((e) => e.status), ["done", "done"]);
 });
 
-test("model failure: events go back to waiting; the third failure closes them as failed", async () => {
-  const h = makeHarness({ steps: [] }); // the scripted model has no answers, so every call fails
+test("model failure: events go back to waiting; the last allowed try closes them as failed (3 tries here)", async () => {
+  const h = makeHarness({ steps: [], config: { maxAttempts: 3 } }); // the scripted model has no answers, so every call fails
   const r = await h.ingest([customerEvent("hi", "m1")]);
   const id = r.conversationIds[0];
   const first = await processConversation(h.deps, id, { debounce: false });

@@ -28,6 +28,21 @@ export interface AiConfig {
   replyWindowHours: number;
   /** Extra times the model is asked to fix a reply that failed the guard. */
   guardRetries: number;
+  /** One call to the model (Gemini) is cut off after this many milliseconds (R-07). */
+  llmTimeoutMs: number;
+  /** A whole AI turn (model calls, tools, pictures) must end within this; it is kept below the conversation lock. */
+  turnBudgetMs: number;
+  /** One call to the embedding provider. */
+  embedTimeoutMs: number;
+  /** One call to the email service (Resend). */
+  emailTimeoutMs: number;
+  /** The AI answers one chat at most this many times in an hour and in a day. Stops two bots from answering each other (R-12). */
+  maxRepliesPerConversationPerHour: number;
+  maxRepliesPerConversationPerDay: number;
+  /** One read tool (item search, saved answers, phone check) is cut off after this many milliseconds (S3, B2). */
+  toolTimeoutMs: number;
+  /** A stock number that nobody has touched for this many days is given to the AI as "may be out of date" (S3, B1). 0 turns it off. */
+  staleStockDays: number;
 }
 
 export const DEFAULT_AI_CONFIG: AiConfig = {
@@ -46,6 +61,14 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
   ownerEmailThrottleMinutes: 5,
   replyWindowHours: 24,
   guardRetries: 1,
+  llmTimeoutMs: 40_000,
+  turnBudgetMs: 90_000,
+  embedTimeoutMs: 8_000,
+  emailTimeoutMs: 10_000,
+  maxRepliesPerConversationPerHour: 20,
+  maxRepliesPerConversationPerDay: 80,
+  toolTimeoutMs: 15_000,
+  staleStockDays: 45,
 };
 
 const ENV_NAMES: Record<keyof AiConfig, string> = {
@@ -64,6 +87,14 @@ const ENV_NAMES: Record<keyof AiConfig, string> = {
   ownerEmailThrottleMinutes: "AI_OWNER_EMAIL_THROTTLE_MINUTES",
   replyWindowHours: "AI_REPLY_WINDOW_HOURS",
   guardRetries: "AI_GUARD_RETRIES",
+  llmTimeoutMs: "AI_LLM_TIMEOUT_MS",
+  turnBudgetMs: "AI_TURN_BUDGET_MS",
+  embedTimeoutMs: "AI_EMBED_TIMEOUT_MS",
+  emailTimeoutMs: "AI_EMAIL_TIMEOUT_MS",
+  maxRepliesPerConversationPerHour: "AI_MAX_REPLIES_PER_CONVERSATION_PER_HOUR",
+  maxRepliesPerConversationPerDay: "AI_MAX_REPLIES_PER_CONVERSATION_PER_DAY",
+  toolTimeoutMs: "AI_TOOL_TIMEOUT_MS",
+  staleStockDays: "AI_STALE_STOCK_DAYS",
 };
 
 export function loadAiConfig(get: (name: string) => string | undefined): AiConfig {
@@ -74,6 +105,11 @@ export function loadAiConfig(get: (name: string) => string | undefined): AiConfi
     const value = Number(raw);
     if (Number.isFinite(value) && value >= 0) config[key] = value;
   }
+  // The turn must end before the conversation lock runs out, or a second worker could take the same message.
+  const lockMs = config.claimTtlSeconds * 1000;
+  if (config.toolTimeoutMs === 0) config.toolTimeoutMs = DEFAULT_AI_CONFIG.toolTimeoutMs;
+  if (config.turnBudgetMs === 0) config.turnBudgetMs = DEFAULT_AI_CONFIG.turnBudgetMs;
+  if (config.turnBudgetMs > lockMs - 20_000) config.turnBudgetMs = Math.max(lockMs - 20_000, 10_000);
   return config;
 }
 

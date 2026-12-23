@@ -380,3 +380,120 @@ test("when the fraud network is down the order still goes through as normal", as
   await say("ji");
   assert.equal(db.orders[0].status, "pending");
 });
+
+// ---------------------------------------------------------------------------
+// Reliability (docs/system-audit/RISK_REGISTER.md): R-03, R-05, R-06, R-07
+// ---------------------------------------------------------------------------
+
+test("R-07 a model that never answers ends the turn with an error instead of holding the lock", async () => {
+  const { say, deps, db } = await setup([]);
+  deps.llm = { model: "slow", generate: () => new Promise(() => {}) };
+  deps.config = { ...DEFAULT_AI_CONFIG, turnBudgetMs: 2500 };
+  const started = Date.now();
+  const result = await say("panjabi ache?");
+  assert.equal(result.status, "error");
+  assert.equal(result.reason, "turn_budget_exceeded");
+  assert.ok(Date.now() - started < 4000);
+  assert.equal(db.messages.filter((m) => m.role === "assistant").length, 0, "no reply is saved or counted");
+});
+
+test("R-07 the default turn budget is shorter than the conversation lock", () => {
+  assert.ok(DEFAULT_AI_CONFIG.turnBudgetMs < DEFAULT_AI_CONFIG.claimTtlSeconds * 1000);
+  assert.ok(DEFAULT_AI_CONFIG.llmTimeoutMs < DEFAULT_AI_CONFIG.turnBudgetMs);
+});
+
+test("R-03 a send block found after the reply is written leaves no reply and no usage behind", async () => {
+  const { deps, db, conversation } = await setup([{ text: "জি, আছে।" }], {}, "messenger");
+  const before = db.messages.length;
+  const result = await runTurn(deps, {
+    shopId: TEST_SHOP.id,
+    conversationId: conversation.id,
+    text: "panjabi ache?",
+    beforeSend: async () => "paused",
+  });
+  assert.equal(result.status, "skipped");
+  assert.equal(result.reason, "paused");
+  assert.equal(result.reply, null);
+  assert.equal(db.messages.length - before, 1, "only the customer's message was saved");
+  assert.equal(db.runs.at(-1)?.status, "skipped");
+});
+
+test("R-05 the same message key saves the customer's message once", async () => {
+  const { deps, db, conversation } = await setup([{ text: "জি, আছে।" }, { text: "জি, আছে।" }], {}, "messenger");
+  const input = { shopId: TEST_SHOP.id, conversationId: conversation.id, text: "panjabi ache?", messageKey: "1:evt-a:evt-a" };
+  await runTurn(deps, input);
+  await runTurn(deps, input);
+  assert.equal(db.messages.filter((m) => m.role === "customer").length, 1);
+});
+
+test("R-05 a different message key is a new message", async () => {
+  const { deps, db, conversation } = await setup([{ text: "জি, আছে।" }, { text: "জি, আছে।" }], {}, "messenger");
+  await runTurn(deps, { shopId: TEST_SHOP.id, conversationId: conversation.id, text: "panjabi ache?", messageKey: "1:evt-a:evt-a" });
+  await runTurn(deps, { shopId: TEST_SHOP.id, conversationId: conversation.id, text: "ar ekta?", messageKey: "1:evt-b:evt-b" });
+  assert.equal(db.messages.filter((m) => m.role === "customer").length, 2);
+});
+
+test("R-05 the same order request makes one order", async () => {
+  const { db } = await setup([]);
+  const order = {
+    shopId: TEST_SHOP.id,
+    conversationId: "c1",
+    source: "messenger" as const,
+    customerName: "Karim",
+    customerPhone: "+8801811111111",
+    customerAddress: "Dhaka",
+    extra: {},
+    lines: [],
+    subtotal: 1450,
+    deliveryCharge: 60,
+    total: 1510,
+    status: "pending" as const,
+    reviewReason: null,
+    note: null,
+    idempotencyKey: "ai:c1:m1",
+  };
+  const first = await db.createOrder(order);
+  const second = await db.createOrder(order);
+  assert.equal(second.id, first.id);
+  assert.equal(second.existing, true);
+  assert.equal(db.orders.length, 1);
+  const other = await db.createOrder({ ...order, idempotencyKey: "ai:c1:m2" });
+  assert.notEqual(other.id, first.id);
+});
+
+test("R-12 a chat that got too many AI replies in an hour is not answered, but the owner still sees the message", async () => {
+  const { say, deps, db, conversation } = await setup([{ text: "ok" }], {}, "messenger");
+  db.clock = () => NOW;
+  deps.config = { ...DEFAULT_AI_CONFIG, maxRepliesPerConversationPerHour: 3 };
+  for (let i = 0; i < 3; i++) {
+    await db.addMessage({ conversationId: conversation.id, shopId: TEST_SHOP.id, role: "assistant", text: `r${i}` });
+  }
+  const result = await say("hello again");
+  assert.equal(result.status, "skipped");
+  assert.equal(result.reason, "conversation_rate_limited");
+  assert.equal(result.reply, null);
+  assert.equal(db.messages.filter((m) => m.role === "customer").length, 1);
+});
+
+test("R-12 old replies do not count against the hourly limit", async () => {
+  const { say, deps, db, conversation } = await setup([{ text: "জি, আছে।" }], {}, "messenger");
+  deps.config = { ...DEFAULT_AI_CONFIG, maxRepliesPerConversationPerHour: 3 };
+  const old = await db.addMessage({ conversationId: conversation.id, shopId: TEST_SHOP.id, role: "assistant", text: "old" });
+  for (let i = 0; i < 3; i++) await db.addMessage({ conversationId: conversation.id, shopId: TEST_SHOP.id, role: "assistant", text: `r${i}` });
+  // Make all four replies older than an hour.
+  for (const m of db.messages) if (m.role === "assistant") m.createdAt = new Date(NOW.getTime() - 2 * 3600_000).toISOString();
+  void old;
+  const result = await say("panjabi ache?");
+  assert.equal(result.status, "replied");
+});
+
+test("R-12 the daily limit stops a chat too", async () => {
+  const { say, deps, db, conversation } = await setup([{ text: "ok" }], {}, "messenger");
+  deps.config = { ...DEFAULT_AI_CONFIG, maxRepliesPerConversationPerHour: 100, maxRepliesPerConversationPerDay: 5 };
+  for (let i = 0; i < 5; i++) {
+    const m = await db.addMessage({ conversationId: conversation.id, shopId: TEST_SHOP.id, role: "assistant", text: `r${i}` });
+    void m;
+  }
+  for (const m of db.messages) m.createdAt = new Date(NOW.getTime() - 5 * 3600_000).toISOString();
+  assert.equal((await say("hello")).reason, "conversation_rate_limited");
+});

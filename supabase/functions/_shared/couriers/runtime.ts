@@ -17,6 +17,7 @@ const NOTICE: Partial<Record<ParcelEvent["kind"], ParcelNoticeKind>> = {
   partly_delivered: "partly_delivered",
   returned: "returned",
   cancelled: "cancelled",
+  cancel_requested: "cancel_requested",
   parcel_cancelled: "parcel_cancelled",
 };
 

@@ -28,6 +28,7 @@ import {
   type SampleChip,
   type SourceInput,
 } from "./types.ts";
+import { safeError } from "../log.ts";
 
 export const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
 const MAX_OUTPUT_TOKENS = 3500;
@@ -335,7 +336,7 @@ export async function generate(deps: ContentDeps, shopId: string, raw: unknown):
       saved,
     };
   } catch (error) {
-    console.error("content: could not write a draft:", error instanceof Error ? error.message.slice(0, 200) : "unknown error");
+    console.error("content: could not write a draft:", safeError(error));
     return await giveBack(refuse("ai_failed", "The AI service did not answer, so no credit was used. Please try again in a moment."));
   }
 }

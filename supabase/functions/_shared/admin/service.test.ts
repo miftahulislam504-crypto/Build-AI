@@ -180,3 +180,39 @@ test("reads write no log line; an unknown action is refused", async () => {
   assert.equal((await call({ action: "shop", shop_id: GONE })).status, 404);
   assert.equal((await call({ action: "shop", shop_id: SHOP })).status, 200);
 });
+
+// Release 5: the AI health numbers are counted in the database (ai_run_summary), not from the first rows the API returns.
+import { createSupabaseAdminDb } from "./db.ts";
+
+test("H4 the run summary comes from ai_run_summary for the last 24 hours and keeps every status", async () => {
+  const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+  const sb = {
+    rpc: async (name: string, args: Record<string, unknown>) => {
+      calls.push({ name, args });
+      return { data: [{ status: "replied", runs: "5200" }, { status: "error", runs: 3 }], error: null };
+    },
+  };
+  // deno-lint-ignore no-explicit-any
+  const db = createSupabaseAdminDb(sb as any, {} as any);
+  const summary = await db.runSummary();
+  assert.deepEqual(summary, [{ status: "replied", count: 5200 }, { status: "error", count: 3 }]);
+  assert.equal(calls[0].name, "ai_run_summary");
+  const since = Date.parse(String(calls[0].args["p_since"]));
+  assert.ok(Math.abs(Date.now() - 86_400_000 - since) < 5000);
+});
+
+test("H4 a failed summary read is an error, not an empty panel", async () => {
+  const sb = { rpc: async () => ({ data: null, error: { message: "boom", code: "XX000" } }) };
+  // deno-lint-ignore no-explicit-any
+  const db = createSupabaseAdminDb(sb as any, {} as any);
+  await assert.rejects(db.runSummary());
+});
+
+test("the health view passes checks and counts through, and a read is not logged", async () => {
+  const { admin, call } = setup();
+  admin.ops = { checkedAt: "2026-12-23T00:00:00Z", problems: null, snapshot: { queue: { waiting: 3 } } };
+  const result = await call({ action: "ops" });
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body["ops"], admin.ops);
+  assert.equal(admin.logs.length, 0);
+});

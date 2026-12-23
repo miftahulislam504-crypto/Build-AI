@@ -82,6 +82,17 @@ export interface ChannelEventRecord {
   attempts: number;
 }
 
+/** A customer message the AI gave up on. The text is the one the event held before it was cleared. */
+export interface DeadLetterEvent {
+  id: string;
+  shopId: string;
+  channelId: string;
+  conversationId: string;
+  attempts: number;
+  text: string | null;
+  reason: string;
+}
+
 export interface ChannelConversationRef {
   id: string;
   blocked: boolean;
@@ -142,13 +153,23 @@ export interface ChannelDb {
   insertEvent(event: NewChannelEvent): Promise<"inserted" | "duplicate">;
   claimEvents(conversationId: string, staleSeconds: number): Promise<ChannelEventRecord[]>;
   finishEvents(ids: string[], status: "done" | "skipped" | "failed", error?: string): Promise<void>;
-  /** Puts claimed events back to waiting. countAttempt false gives the attempt back (conversation was busy). */
-  releaseEvents(events: ChannelEventRecord[], countAttempt: boolean): Promise<void>;
-  stuckConversations(limit: number): Promise<string[]>;
+  /**
+   * Puts claimed events back to waiting. countAttempt false gives the attempt back (conversation was busy).
+   * retryAt: the sweep does not try them again before this time (a growing wait after a passing failure, C3).
+   */
+  releaseEvents(events: ChannelEventRecord[], countAttempt: boolean, retryAt?: string | null): Promise<void>;
+  /** Conversations with waiting messages that are due: past their retry time and with tries left. */
+  stuckConversations(limit: number, maxAttempts?: number): Promise<string[]>;
+  /**
+   * Closes waiting or abandoned customer messages that used all their tries or waited too long (status failed, the
+   * dead letters) and returns them once, with the text they had, so the owner can be told (C3).
+   */
+  deadLetterEvents(args: { maxAttempts: number; expireMinutes: number }): Promise<DeadLetterEvent[]>;
   dueReminders(now: Date, limit: number): Promise<DueReminder[]>;
 
   /** Deletes expired login states and old finished events. Returns how many rows went. */
-  cleanup(now: Date, keepDoneHours: number): Promise<{ states: number; events: number }>;
+  /** Finished events go after keepDoneHours; failed ones (the dead letters) stay longer, for keepFailedHours (R-11). */
+  cleanup(now: Date, keepDoneHours: number, keepFailedHours: number): Promise<{ states: number; events: number }>;
 
   // Facebook login in progress
   createOAuthState(args: { shopId: string; nonce: string; expiresAt: string; kind?: "facebook" | "whatsapp" }): Promise<OAuthStateRecord>;

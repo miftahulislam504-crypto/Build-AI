@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { handleReceiptWebhook } from "./webhook.ts";
+import { handleReceiptWebhook, pickWebhookSecret } from "./webhook.ts";
 import { MemoryBillingDb } from "./testing/memory_db.ts";
 
 const SECRET = "s3cret-value";
@@ -71,4 +71,14 @@ test("the same message twice is stored once", async () => {
 test("a huge body is refused", async () => {
   const { deps } = setup();
   assert.equal((await handleReceiptWebhook(deps, post("x".repeat(30_000), "text/plain"))).status, 413);
+});
+
+// R-14: the secret does not travel in the URL unless the operator turned that on.
+test("the header and the Bearer token are read, the URL secret only when allowed", () => {
+  const base = { header: null, authorization: null, urlSecret: null, allowUrlSecret: false };
+  assert.equal(pickWebhookSecret({ ...base, header: "h" }), "h");
+  assert.equal(pickWebhookSecret({ ...base, authorization: "Bearer b" }), "b");
+  assert.equal(pickWebhookSecret({ ...base, urlSecret: "u" }), null);
+  assert.equal(pickWebhookSecret({ ...base, urlSecret: "u", allowUrlSecret: true }), "u");
+  assert.equal(pickWebhookSecret({ ...base, header: "h", urlSecret: "u", allowUrlSecret: true }), "h");
 });

@@ -11,12 +11,14 @@ import type {
   ConversationRecord,
   ItemRecord,
   KnowledgeHit,
+  MessageDelivery,
   MessageRole,
   NewOrder,
   OrderNotice,
   OrderDraft,
   OwnerQuestionInput,
   OwnerQuestionRecord,
+  PendingReply,
   ShopContext,
   StoredMessage,
 } from "./types.ts";
@@ -49,6 +51,11 @@ function toConversation(row: any): ConversationRecord {
   };
 }
 
+/** A question compared without case, extra spaces and a closing question mark. */
+export function normalizeQuestion(q: string): string {
+  return q.toLowerCase().replace(/\s+/g, " ").replace(/[?？]+$/u, "").trim();
+}
+
 // deno-lint-ignore no-explicit-any
 function toItem(row: any): ItemRecord {
   return {
@@ -69,6 +76,7 @@ function toItem(row: any): ItemRecord {
     attributes: row.attributes && typeof row.attributes === "object" ? row.attributes : {},
     hasImages: row.has_images === true || (Array.isArray(row.images) && row.images.length > 0),
     score: row.score === undefined ? undefined : Number(row.score),
+    updatedAt: typeof row.updated_at === "string" ? row.updated_at : null,
   };
 }
 
@@ -231,21 +239,73 @@ export function createSupabaseAiDb(sb: SupabaseLike): AiDb {
     },
 
     async addMessage(args): Promise<StoredMessage> {
-      const { data, error } = await sb
-        .from("messages")
-        .insert({
-          conversation_id: args.conversationId,
-          shop_id: args.shopId,
-          role: args.role,
-          text: args.text.slice(0, 8000),
-          meta: args.meta ?? {},
-        })
-        .select("id, role, text, created_at")
-        .single();
+      const row = {
+        conversation_id: args.conversationId,
+        shop_id: args.shopId,
+        role: args.role,
+        text: args.text.slice(0, 8000),
+        meta: args.meta ?? {},
+        ...(args.externalKey ? { external_key: args.externalKey } : {}),
+      };
+      const { data, error } = await sb.from("messages").insert(row).select("id, role, text, created_at").single();
+      if (error && args.externalKey && error.code === "23505") {
+        // The same batch of customer messages was tried before (a retry): use the message saved then (R-05).
+        const { data: first, error: lookupError } = await sb
+          .from("messages")
+          .select("id, role, text, created_at")
+          .eq("conversation_id", args.conversationId)
+          .eq("external_key", args.externalKey)
+          .single();
+        if (lookupError) fail("Could not read the saved message", lookupError);
+        return { id: first.id, role: first.role, text: first.text, createdAt: first.created_at };
+      }
       if (error) fail("Could not save the message", error);
       return { id: data.id, role: data.role, text: data.text, createdAt: data.created_at };
     },
-
+    async setMessageDelivery(messageId: string, delivery: MessageDelivery): Promise<void> {
+      const { data: current, error: readError } = await sb.from("messages").select("meta").eq("id", messageId).single();
+      if (readError) fail("Could not read the message", readError);
+      const meta = {
+        ...((current?.meta as Record<string, unknown> | null) ?? {}),
+        delivery: delivery.state,
+        delivery_attempts: delivery.attempts ?? 0,
+        delivery_next_at: delivery.nextAt ?? null,
+        delivery_error: delivery.error ? delivery.error.slice(0, 300) : null,
+      };
+      const { error } = await sb.from("messages").update({ meta }).eq("id", messageId);
+      if (error) fail("Could not update the message", error);
+    },
+    async countAssistantReplies(conversationId: string, sinceIso: string): Promise<number> {
+      const { count, error } = await sb
+        .from("messages")
+        .select("id", { count: "exact", head: true })
+        .eq("conversation_id", conversationId)
+        .eq("role", "assistant")
+        .gte("created_at", sinceIso);
+      if (error) fail("Could not count the replies", error);
+      return count ?? 0;
+    },
+    async listPendingReplies(limit: number): Promise<PendingReply[]> {
+      const { data, error } = await sb
+        .from("messages")
+        .select("id, shop_id, conversation_id, text, created_at, meta")
+        .eq("meta->>delivery", "pending")
+        .order("created_at", { ascending: true })
+        .limit(limit);
+      if (error) fail("Could not list the replies waiting to be sent", error);
+      return ((data ?? []) as Array<Record<string, unknown>>).map((row) => {
+        const meta = (row.meta ?? {}) as Record<string, unknown>;
+        return {
+          messageId: String(row.id),
+          shopId: String(row.shop_id),
+          conversationId: String(row.conversation_id),
+          text: String(row.text),
+          createdAt: String(row.created_at),
+          attempts: Number(meta.delivery_attempts ?? 0),
+          nextAt: (meta.delivery_next_at as string | null) ?? null,
+        };
+      });
+    },
     async searchItems(shopId: string, query: string, embedding: number[] | null, limit: number): Promise<ItemRecord[]> {
       const { data, error } = await sb.rpc("ai_search_items", {
         p_shop_id: shopId,
@@ -262,7 +322,7 @@ export function createSupabaseAiDb(sb: SupabaseLike): AiDb {
       if (valid.length === 0) return [];
       const { data, error } = await sb
         .from("items")
-        .select("id, name, type, category, description, price, stock, variants, attributes, images")
+        .select("id, name, type, category, description, price, stock, variants, attributes, images, updated_at")
         .eq("shop_id", shopId)
         .eq("is_active", true)
         .in("id", valid);
@@ -294,21 +354,22 @@ export function createSupabaseAiDb(sb: SupabaseLike): AiDb {
       return data ?? [];
     },
 
-    async addKnowledge(args): Promise<boolean> {
+    async addKnowledge(args): Promise<"saved" | "duplicate" | "needs_review"> {
+      // Same question (ignoring case and spaces), any answer: the shop already answers it.
       const { data: existing, error: lookupError } = await sb
         .from("knowledge")
-        .select("id")
+        .select("question, answer")
         .eq("shop_id", args.shopId)
-        .eq("question", args.question)
-        .eq("answer", args.answer)
-        .limit(1);
+        .limit(500); // a shop's saved answers; compared below without case, spaces and a closing question mark
       if (lookupError) fail("Could not check knowledge", lookupError);
-      if (existing && existing.length > 0) return false;
+      const sameQuestion = (existing ?? []).filter((k: { question: string }) => normalizeQuestion(k.question) === normalizeQuestion(args.question));
+      if (sameQuestion.some((k: { answer: string }) => k.answer.trim() === args.answer.trim())) return "duplicate";
+      const conflict = sameQuestion.length > 0;
       const { error } = await sb
         .from("knowledge")
-        .insert({ shop_id: args.shopId, question: args.question, answer: args.answer, source: "learned", approved: true });
+        .insert({ shop_id: args.shopId, question: args.question, answer: args.answer, source: "learned", approved: !conflict });
       if (error) fail("Could not save knowledge", error);
-      return true;
+      return conflict ? "needs_review" : "saved";
     },
 
     async createOwnerQuestion(input: OwnerQuestionInput): Promise<OwnerQuestionRecord> {
@@ -377,7 +438,7 @@ export function createSupabaseAiDb(sb: SupabaseLike): AiDb {
       return (data ?? []).map(toQuestion);
     },
 
-    async createOrder(order: NewOrder): Promise<{ id: string; orderNo: number }> {
+    async createOrder(order: NewOrder): Promise<{ id: string; orderNo: number; existing?: boolean }> {
       const { data, error } = await sb
         .from("orders")
         .insert({
@@ -401,9 +462,21 @@ export function createSupabaseAiDb(sb: SupabaseLike): AiDb {
           status: order.status,
           review_reason: order.reviewReason,
           note: order.note,
+          ...(order.idempotencyKey ? { idempotency_key: order.idempotencyKey } : {}),
         })
         .select("id, order_no")
         .single();
+      if (error && order.idempotencyKey && error.code === "23505") {
+        // The same request was saved before and only its answer was lost: return that order (R-05, R-06).
+        const { data: first, error: lookupError } = await sb
+          .from("orders")
+          .select("id, order_no")
+          .eq("shop_id", order.shopId)
+          .eq("idempotency_key", order.idempotencyKey)
+          .single();
+        if (lookupError) fail("Could not read the saved order", lookupError);
+        return { id: first.id, orderNo: Number(first.order_no), existing: true };
+      }
       if (error) fail("Could not save the order", error);
       return { id: data.id, orderNo: Number(data.order_no) };
     },
@@ -499,6 +572,7 @@ export function createSupabaseAiDb(sb: SupabaseLike): AiDb {
         llm_calls: run.llmCalls,
         input_tokens: Math.round(run.inputTokens),
         output_tokens: Math.round(run.outputTokens),
+        cached_tokens: Math.round(run.cachedTokens ?? 0),
         tools: run.tools,
         guard_failures: run.guardFailures,
         latency_ms: run.latencyMs,

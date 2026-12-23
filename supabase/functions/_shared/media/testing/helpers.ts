@@ -21,12 +21,40 @@ function pad(head: number[], total: number): Uint8Array {
   return bytes;
 }
 
-export const jpegBytes = (total = 64) => pad([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1], total);
-export const pngBytes = (total = 64) => pad([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0], total);
+// Small but well-formed files: the header says how big a picture is and how long a sound is, as in real files (S4).
+const be32 = (n: number) => [(n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff];
+const le16 = (n: number) => [n & 0xff, (n >>> 8) & 0xff];
+const le32 = (n: number) => [n & 0xff, (n >>> 8) & 0xff, (n >>> 16) & 0xff, (n >>> 24) & 0xff];
+const text = (s: string) => [...s].map((c) => c.charCodeAt(0));
+
+/** A JPEG with a JFIF header and a baseline frame header of [side] x [side] pixels. */
+export const jpegBytes = (total = 64, side = 200) =>
+  pad(
+    [
+      0xff, 0xd8,
+      0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0,
+      0xff, 0xc0, 0, 0x11, 8, (side >> 8) & 0xff, side & 0xff, (side >> 8) & 0xff, side & 0xff,
+      3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1,
+    ],
+    total,
+  );
+/** A PNG with an IHDR of [side] x [side] pixels. */
+export const pngBytes = (total = 64, side = 200) => pad([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, ...text("IHDR"), ...be32(side), ...be32(side), 8, 2, 0, 0, 0], total);
 export const gifBytes = (total = 64) => pad([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0, 0, 0, 0, 0, 0], total);
-export const oggBytes = (total = 64) => pad([0x4f, 0x67, 0x67, 0x53, 0, 2, 0, 0, 0, 0, 0, 0], total);
-/** An MP4 container with the M4A brand: what a Messenger voice clip looks like. */
-export const m4aBytes = (total = 64) => pad([0, 0, 0, 0x20, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20], total);
+/** An Ogg Opus file: a header page and a last page that says the sound is [seconds] long. */
+export const oggBytes = (total = 64, seconds = 5) => {
+  const head = [...text("OpusHead"), 1, 1, ...le16(312), ...le32(48000), ...le16(0), 0];
+  const page = (type: number, granule: number, payload: number[], seq: number) => [
+    ...text("OggS"), 0, type, ...le32(granule % 2 ** 32), ...le32(Math.floor(granule / 2 ** 32)), ...le32(1), ...le32(seq), ...le32(0), 1, payload.length, ...payload,
+  ];
+  return pad([...page(2, 0, head, 0), ...page(4, Math.round(seconds * 48000) + 312, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 1)], total);
+};
+/** An MP4 container with the M4A brand and a movie header of [seconds]: what a Messenger voice clip looks like. */
+export const m4aBytes = (total = 64, seconds = 5) => {
+  const mvhd = [...be32(108), ...text("mvhd"), 0, 0, 0, 0, ...be32(0), ...be32(0), ...be32(1000), ...be32(Math.round(seconds * 1000)), ...new Array(80).fill(0)];
+  const moov = [...be32(8 + mvhd.length), ...text("moov"), ...mvhd];
+  return pad([0, 0, 0, 0x20, ...text("ftyp"), ...text("M4A "), 0, 0, 0, 0, ...text("M4A "), ...text("mp42"), ...text("isom"), 0, 0, 0, 0, ...moov], total);
+};
 export const textBytes = () => new TextEncoder().encode("this is not a media file at all");
 
 export interface FakeFile {

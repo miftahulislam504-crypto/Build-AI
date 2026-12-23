@@ -32,8 +32,9 @@ export function buildLines(requested: RequestedLine[], items: ItemRecord[]): Lin
       errors.push(`item_id ${req.itemId} was not found. Use an id from search_items.`);
       continue;
     }
-    const quantity = Math.floor(Number(req.quantity));
-    if (!Number.isFinite(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
+    const quantity = Number(req.quantity);
+    // A quantity of 2.5 is refused, not cut to 2 (S3, B2: invalid input is rejected).
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
       errors.push(`${item.name}: quantity must be a whole number from 1 to ${MAX_QUANTITY}.`);
       continue;
     }
