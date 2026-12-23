@@ -213,16 +213,19 @@ class _OwnerQuestionCardState extends ConsumerState<OwnerQuestionCard> {
                 ),
               ),
               if (q.canRemember)
-                Row(
-                  children: <Widget>[
-                    Checkbox(
-                      value: _remember,
-                      onChanged: _busy ? null : (v) => setState(() => _remember = v ?? true),
-                    ),
-                    Expanded(
-                      child: Text('Remember this answer for next time', style: text.bodyMedium),
-                    ),
-                  ],
+                // Read as one control: the box and what it does.
+                MergeSemantics(
+                  child: Row(
+                    children: <Widget>[
+                      Checkbox(
+                        value: _remember,
+                        onChanged: _busy ? null : (v) => setState(() => _remember = v ?? true),
+                      ),
+                      Expanded(
+                        child: Text('Remember this answer for next time', style: text.bodyMedium),
+                      ),
+                    ],
+                  ),
                 ),
               const SizedBox(height: AppSpacing.s),
               Row(

@@ -207,9 +207,12 @@ class _CustomerDetailScreenState extends ConsumerState<CustomerDetailScreen> {
             padding: EdgeInsets.all(AppSpacing.l),
             child: Center(child: CircularProgressIndicator()),
           ),
-          error: (_, __) => const Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpacing.m),
-            child: Text('Could not load the orders.'),
+          error: (_, __) => EmptyState(
+            icon: Icons.error_outline,
+            title: 'Could not load the orders',
+            message: 'Check your connection and try again.',
+            actionLabel: 'Try again',
+            onAction: () => ref.invalidate(customerOrdersProvider(c.id)),
           ),
           data: (list) {
             if (list.isEmpty) {

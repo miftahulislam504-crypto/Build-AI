@@ -7,7 +7,7 @@
 //
 // Needs the SMS gateway secrets (SMS_GATEWAY_URL, SMS_GATEWAY_BODY, ...); without them it answers
 // "not_available". The phone number and the code are never stored in plain or logged.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { startCustomerAppeal, submitCustomerAppeal } from "../_shared/fraud/customer_appeal.ts";
 import { createSupabaseFraudDb } from "../_shared/fraud/db.ts";
 import { createSmsSender, smsConfigFromEnv } from "../_shared/fraud/sms.ts";

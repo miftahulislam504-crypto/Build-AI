@@ -97,3 +97,15 @@ Status: **code written, never run against Meta, Gemini, a database or Flutter.**
 - Video, files and locations are still not opened (the AI asks for text, as in Phase 3).
 - Voice is Messenger only for now. WhatsApp voice (ogg/opus) and WhatsApp picture download (a media id, not a link) are Phase 6.
 - No automated tests for the database column or for the real Gemini and Storage calls.
+
+## S4 update (Release 4, M6)
+
+Pictures and voice are looked at before any model is paid for, and an order is never confirmed by a voice message that may have been misheard.
+
+- **File header checks (`media/inspect.ts`).** The picture size (JPEG, PNG, WebP) and the voice length (MP4/M4A, Ogg Opus/Vorbis, WAV, FLAC) are read from the file header; nothing is decoded. A picture whose shorter side is under 64 pixels is "too small to see"; a cut-off or damaged picture or voice file is "could not be opened"; a voice message under half a second is "could not be understood"; one longer than 120 seconds is "too long" and the customer is asked for a shorter one or to write. None of these makes a model call. Audio types whose length cannot be read (MP3, WebM, AMR, bare AAC) are opened only up to 600 000 bytes.
+- **Settings** (all optional, defaults in `media/config.ts`): `MEDIA_MAX_AUDIO_SECONDS` (120), `MEDIA_MIN_IMAGE_SIDE` (64), `MEDIA_MAX_UNKNOWN_LENGTH_AUDIO_BYTES` (600000). Like the other `MEDIA_*` names, a new value needs the name added to the two lists in `.github/workflows/deploy-functions.yml`.
+- **Picture quality and several products (`media/picture.ts`).** The first model look also says whether the product can be made out (`quality`) and how many different products the picture shows (`product_count`). A photo that cannot be made out is not matched by guessing and the shop owner is not asked: the customer is asked for a clearer, closer photo. A photo with two or more different products is not matched to one of them: the customer is asked which one they mean. Both stop after the first model call.
+- **Voice and orders (`ai/tools.ts`, `ai/pipeline.ts`).** When a voice message in the turn was only partly clear, or has numbers, `submit_order` with `customer_confirmed=true` is refused by the code (not only by a hint): the customer must confirm by typing, and the summary may still be shown. A clear voice message without numbers ("ji confirm") is accepted like a typed one. The notes for the AI now name what to confirm in writing: product, variant, quantity, name, phone and address.
+- **Temporary files.** Nothing is stored: a downloaded file lives in memory for one turn, and the download links and message text of an event are cleared when it ends or is given up (checked in S3 `channel_dead_letter` and `finishEvents`).
+- **Still not done:** none of this has run on a real Messenger or WhatsApp voice clip or photo. The Gemini audio type for MP4 (`MEDIA_MP4_AUDIO_MIME`) is still untried.
+

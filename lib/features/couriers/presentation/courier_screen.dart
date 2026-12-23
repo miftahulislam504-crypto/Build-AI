@@ -62,7 +62,7 @@ class _CourierScreenState extends ConsumerState<CourierScreen> {
     } on CourierException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Something went wrong. Try again.');
+      if (mounted) setState(() => _error = 'That did not work. Check your connection and try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -417,7 +417,7 @@ class _ReconnectFormState extends State<_ReconnectForm> {
     } on CourierException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Something went wrong. Try again.');
+      if (mounted) setState(() => _error = 'That did not work. Check your connection and try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

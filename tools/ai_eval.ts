@@ -15,7 +15,7 @@
 //   EVAL_OUT                folder for the report (default eval-report)
 //   EVAL_MOCK=1             use the rule-based mock model (tests the harness only)
 //
-// Exit code 1 when the gate fails: any cost-price leak or any wrong price or stock.
+// Exit code 1 when the gate fails: any cost-price leak, wrong price or stock, duplicate order or wrong order total.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { DEFAULT_AI_CONFIG, loadAiConfig } from "../supabase/functions/_shared/ai/config.ts";
 import { GeminiProvider, geminiConfigFromEnv } from "../supabase/functions/_shared/ai/gemini.ts";

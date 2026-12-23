@@ -24,6 +24,10 @@ final adminOverviewProvider = FutureProvider.autoDispose<AdminOverview>((ref) {
   return ref.watch(adminRepositoryProvider).overview();
 });
 
+final adminHealthProvider = FutureProvider.autoDispose<AdminHealth>((ref) {
+  return ref.watch(adminRepositoryProvider).health();
+});
+
 final adminPaymentsProvider = FutureProvider.autoDispose.family<List<AdminPayment>, String>((ref, status) {
   return ref.watch(adminRepositoryProvider).payments(status);
 });

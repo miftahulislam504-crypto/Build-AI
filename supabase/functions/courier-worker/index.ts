@@ -2,11 +2,12 @@
 // (see supabase/optional/courier_cron.sql). For each active parcel that was not checked for a while it
 // asks the courier for the status, updates the order, and emails the owner when something needs a look.
 // Only the service role key may call it.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { safeEqual } from "../_shared/channels/crypto.ts";
 import { runCourierSweep } from "../_shared/couriers/service.ts";
 import { createCourierRuntime } from "../_shared/couriers/runtime.ts";
 import { json } from "../_shared/http.ts";
+import { safeError } from "../_shared/log.ts";
 
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method !== "POST") return json(405, { error: "Use POST." });
@@ -25,7 +26,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   try {
     return json(200, { ok: true, ...(await runCourierSweep(deps)) });
   } catch (error) {
-    console.error("courier-worker failed", error instanceof Error ? error.message : "error");
+    console.error("courier-worker failed", safeError(error));
     return json(500, { error: "Sweep failed." });
   }
 });

@@ -629,7 +629,7 @@ class _ImageTile extends StatelessWidget {
   Widget build(BuildContext context) {
     const size = 88.0;
     final Widget picture = entry.isNew
-        ? Image.memory(entry.bytes!, width: size, height: size, fit: BoxFit.cover)
+        ? Image.memory(entry.bytes!, width: size, height: size, fit: BoxFit.cover, semanticLabel: 'Item picture')
         : _StoredImage(path: entry.path!, size: size);
 
     return SizedBox(
@@ -652,7 +652,7 @@ class _ImageTile extends StatelessWidget {
               child: InkWell(
                 onTap: onRemove,
                 child: Container(
-                  padding: const EdgeInsets.all(2),
+                  padding: const EdgeInsets.all(5),
                   decoration: BoxDecoration(
                     color: AppColors.white,
                     border: Border.all(color: AppColors.black),
@@ -690,6 +690,7 @@ class _StoredImage extends ConsumerWidget {
         width: size,
         height: size,
         fit: BoxFit.cover,
+        semanticLabel: 'Item picture',
         errorBuilder: (context, error, stack) => placeholder,
       ),
       loading: () => placeholder,

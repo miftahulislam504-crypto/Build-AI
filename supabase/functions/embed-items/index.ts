@@ -6,7 +6,7 @@
 //
 // Without EMBEDDING_API_KEY nothing is embedded and rows stay "pending"; search still works
 // by name. See docs/API.md, section "Embeddings".
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import {
   buildItemText,
   buildKnowledgeText,
@@ -86,7 +86,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const { data: rows, error } = await query;
     if (error || !rows) continue;
 
-    for (const group of chunk(rows as Record<string, unknown>[], BATCH)) {
+    for (const group of chunk(rows as unknown as Record<string, unknown>[], BATCH)) {
       const texts = group.map((row) =>
         table === "items"
           ? buildItemText(row as never)

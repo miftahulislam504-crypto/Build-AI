@@ -190,6 +190,37 @@ void main() {
       expect(OrderStatus.stockNote('pending', 'cancelled'), isNull, reason: 'no stock was taken yet');
       expect(OrderStatus.stockNote('needs_review', 'cancelled'), isNull);
     });
+
+    test('cancelling an order that is in transit is only a request, and the note says the stock stays out', () {
+      expect(OrderStatus.isCancelRequest('in_transit', 'cancelled'), isTrue);
+      expect(OrderStatus.isCancelRequest('confirmed', 'cancelled'), isFalse);
+      expect(OrderStatus.isCancelRequest('in_transit', 'returned'), isFalse);
+      expect(OrderStatus.stockNote('in_transit', 'cancelled'), contains('stays taken'));
+      expect(OrderStatus.stockNote('in_transit', 'returned'), contains('goes back'));
+    });
+
+    test('the button on an order in transit is worded as a request', () {
+      final cancel = OrderStatus.actions('in_transit').firstWhere((a) => a.status == 'cancelled');
+      expect(cancel.label, 'Request cancel');
+      expect(cancel.destructive, isTrue);
+    });
+  });
+
+  group('cancel request', () {
+    test('an order in transit with a request is flagged, and is not flagged without one', () {
+      final json = orderJson(status: 'in_transit');
+      expect(Order.fromJson(json).cancelRequested, isFalse);
+      json['cancel_requested_at'] = '2026-12-19T05:00:00Z';
+      final order = Order.fromJson(json);
+      expect(order.cancelRequestedAt, isNotNull);
+      expect(order.cancelRequested, isTrue);
+    });
+
+    test('a request on an order that is no longer in transit is not shown', () {
+      final json = orderJson(status: 'delivered');
+      json['cancel_requested_at'] = '2026-12-19T05:00:00Z';
+      expect(Order.fromJson(json).cancelRequested, isFalse);
+    });
   });
 
   group('filters', () {

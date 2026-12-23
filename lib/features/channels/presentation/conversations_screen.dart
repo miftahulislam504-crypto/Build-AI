@@ -191,10 +191,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
             padding: EdgeInsets.all(AppSpacing.xl),
             child: Center(child: CircularProgressIndicator()),
           ),
-          error: (error, stack) => const EmptyState(
+          error: (error, stack) => EmptyState(
             icon: Icons.error_outline,
             title: 'Could not load the messages',
-            message: 'Check your connection and open the chat again.',
+            message: 'Check your connection and try again.',
+            actionLabel: 'Try again',
+            onAction: () => ref.invalidate(conversationMessagesProvider(widget.conversationId)),
           ),
           data: (list) {
             if (list.isEmpty) {

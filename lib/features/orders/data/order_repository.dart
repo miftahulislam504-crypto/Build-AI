@@ -91,10 +91,13 @@ class OrderRepository {
     required double discount,
     required String note,
     required String status,
+    // One key per press of "Create order": the server returns the first order when the same key comes again.
+    required String idempotencyKey,
     bool allowShort = false,
   }) {
     return _rpcOrder('create_manual_order', <String, dynamic>{
       'p_shop_id': shopId,
+      'p_idempotency_key': idempotencyKey,
       'p_customer': <String, dynamic>{'name': name, 'phone': phone, 'address': address},
       'p_lines': <Map<String, dynamic>>[for (final l in lines) l.toJson()],
       'p_delivery_charge': deliveryCharge,

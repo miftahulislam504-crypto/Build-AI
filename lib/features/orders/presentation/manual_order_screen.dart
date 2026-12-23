@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:build_ai/core/theme/tokens.dart';
 import 'package:build_ai/core/utils/number_parse.dart';
+import 'package:build_ai/core/utils/request_key.dart';
 import 'package:build_ai/core/validation/validators.dart';
 import 'package:build_ai/core/widgets/app_button.dart';
 import 'package:build_ai/core/widgets/app_input.dart';
 import 'package:build_ai/core/widgets/caution_badge.dart';
 import 'package:build_ai/core/widgets/choice_group.dart';
 import 'package:build_ai/core/widgets/confirm_dialog.dart';
+import 'package:build_ai/core/widgets/empty_state.dart';
 import 'package:build_ai/core/widgets/form_label.dart';
 import 'package:build_ai/core/widgets/inline_notice.dart';
 import 'package:build_ai/core/widgets/screen_scaffold.dart';
@@ -48,6 +50,10 @@ class _ManualOrderScreenState extends ConsumerState<ManualOrderScreen> {
   String _status = OrderStatus.confirmed;
   bool _busy = false;
   String? _error;
+
+  /// Sent with every try of this order. It changes only after the server said no (then nothing was created), never
+  /// after a lost connection (the order may exist): the server then returns that order instead of making a second.
+  String _requestKey = newRequestKey();
 
   /// The existing customer chosen with "Choose existing", while the phone box still holds their number.
   Customer? _picked;
@@ -128,12 +134,14 @@ class _ManualOrderScreenState extends ConsumerState<ManualOrderScreen> {
             discount: _discountValue,
             note: _note.text.trim(),
             status: _status,
+            idempotencyKey: _requestKey,
             allowShort: allowShort,
           );
       refreshOrders(ref, orderId: order.id, customerId: order.customerId);
       ref.invalidate(customersProvider);
       if (mounted) context.go('${widget.basePath}/${order.id}');
     } on OrderException catch (e) {
+      _requestKey = newRequestKey();
       if (e.isShortStock && mounted) {
         final confirm = await confirmDialog(
           context,
@@ -491,7 +499,15 @@ class _CustomerPickerState extends ConsumerState<_CustomerPicker> {
             Expanded(
               child: customers.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (_, __) => const Center(child: Text('Could not load customers.')),
+                error: (_, __) => SingleChildScrollView(
+                  child: EmptyState(
+                    icon: Icons.error_outline,
+                    title: 'Could not load customers',
+                    message: 'Check your connection and try again.',
+                    actionLabel: 'Try again',
+                    onAction: () => ref.invalidate(customersProvider),
+                  ),
+                ),
                 data: (list) {
                   final shown = list.where((c) => c.matchesSearch(_query)).take(100).toList();
                   if (shown.isEmpty) return const Center(child: Text('No customers found.'));

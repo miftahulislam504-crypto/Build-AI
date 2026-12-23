@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -20,9 +20,6 @@ jobs:
       - name: No emoji in source
         run: python3 tools/check_no_emoji.py
 
-      - name: Order status flow matches the database
-        run: python3 tools/check_order_flow.py
-
       - uses: ./.github/actions/setup-app
 
       - name: Analyze
@@ -31,46 +28,14 @@ jobs:
       - name: Test
         run: flutter test
 
-  functions:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      # pubspec.lock is not in the repository yet. Download this file from the run and commit it, so every build
+      # uses the same package versions (R-20). Once the file is committed this step does nothing new.
+      - name: Keep the resolved package versions
+        uses: actions/upload-artifact@v4
         with:
-          node-version: "22"
+          name: pubspec.lock
+          path: pubspec.lock
+          if-no-files-found: warn
 
-      - name: AI code never touches cost prices
-        run: python3 tools/check_ai_no_private.py
-
-      - name: Fraud network keeps its privacy promises
-        run: python3 tools/check_fraud_privacy.py
-
-      - name: Content Generator keeps its database promises
-        run: python3 tools/check_content.py
-
-      - name: Ad Plan Generator keeps its database promises
-        run: python3 tools/check_adplan.py
-
-      - name: Billing keeps its money and privacy promises
-        run: python3 tools/check_billing.py
-
-      - name: Edge Function and AI tests
-        run: node --experimental-strip-types --test "supabase/functions/_shared/**/*.test.ts"
-
-      - name: Type-check the AI code
-        run: |
-          npm install --no-save --no-audit --no-fund typescript@5 @types/node@22
-          cat > tsconfig.ci.json <<'JSON'
-          {
-            "compilerOptions": {
-              "target": "ES2022", "module": "ESNext", "moduleResolution": "Bundler",
-              "strict": true, "noEmit": true, "allowImportingTsExtensions": true,
-              "lib": ["ES2023", "DOM"], "types": ["node"], "skipLibCheck": true,
-              "noUnusedLocals": true
-            },
-            "include": ["supabase/functions/_shared/**/*.ts"]
-          }
-          JSON
-          npx tsc -p tsconfig.ci.json
+  backend:
+    uses: ./.github/workflows/checks.yml

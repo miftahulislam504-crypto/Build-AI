@@ -37,6 +37,11 @@ class AdminRepository {
     return AdminOverview.fromJson(Map<String, dynamic>.from(data['overview'] as Map));
   }
 
+  Future<AdminHealth> health() async {
+    final data = await _call(<String, dynamic>{'action': 'ops'});
+    return AdminHealth.fromJson(Map<String, dynamic>.from(data['ops'] as Map));
+  }
+
   // ---- payments ----
 
   Future<List<AdminPayment>> payments(String status) async {

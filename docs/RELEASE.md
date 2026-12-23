@@ -41,3 +41,27 @@ Actions, **Release Android**, Run workflow, give the version (for example `1.0.0
 - Watch **Admin, AI trace** (errors, failed checks), **Payments** (waiting), and the Supabase function logs for the first days.
 - Run `tools/load_test.ts` against staging before big events (Eid sales): see the top of that file.
 - Re-check Meta's WhatsApp pricing page before launch and put the numbers in `config` (see the plan, M5).
+
+## 6. Backend deploys, staging and the watchdog (Phase S1)
+
+Applies to the database and Edge Functions (the "Deploy database" and "Deploy functions" workflows).
+
+**A deploy never runs on code that failed a test.** Both workflows first run `checks.yml`: the TypeScript tests, `tsc`, `deno check` of every Edge Function, the SQL checks, the secret scan, the log-privacy check, and the database test (every migration applied to a real PostgreSQL with pgvector, then the isolation, replay, race and fix tests). If one fails, nothing is deployed.
+
+**Production approval (once).** GitHub, Settings, Environments, `production`: tick **Required reviewers** and add yourself. After that every deploy to production waits until you press Approve. (A push to `main` always targets production.) **In a private repository this option needs GitHub Enterprise**; on Free, Pro and Team it exists only for public repositories. Without it, control the order of a risky release by disabling "Deploy functions" in Actions, pushing, waiting for "Deploy database" to finish, then enabling it and running it by hand.
+
+**Staging (once, optional but recommended before real shops).**
+1. Create a second Supabase project (the free plan is enough).
+2. GitHub, Settings, Environments, New environment `staging`. Add the same secret names as production (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD`, the function secrets), with the staging values. Never reuse production keys there.
+3. Actions, "Deploy database", Run workflow, target `staging`. Then "Deploy functions", target `staging`. Try the change, then let the push to `main` go to production.
+
+**Watchdog (once).** Add the repository secrets `SUPABASE_PROJECT_REF` and `OPS_HEALTH_TOKEN` (a long random text, for example `openssl rand -hex 32`), then run "Deploy functions" again so the function gets the same value. Turn on GitHub notifications for failed workflows. The "Watchdog" workflow then asks `ops-health` once an hour and fails, so GitHub emails you, when something is wrong. What each alert means: `docs/runbooks/watchdog-alerts.md`.
+
+**Scheduled jobs (once).** Run `supabase/optional/all_cron.sql` in the SQL editor (fill in the two values at the top). It replaces the six separate `*_cron.sql` files and is safe to run again.
+
+**Roll back a bad deploy.**
+- Functions: revert the commit on `main` and approve the deploy (the old code is deployed again). Or Actions, "Deploy functions", pick the previous good commit through "Run workflow" on that ref.
+- Database: migrations only move forward. Write a new migration that undoes the change. Before a risky migration take a backup (`docs/runbooks/backup-restore.md`).
+
+**Secrets that exist only in function settings** (set through the deploy workflow): `OPS_HEALTH_TOKEN`; `BILLING_ALLOW_URL_SECRET` (leave empty; `true` only if the SMS forwarding app cannot send a header); `CONTENT_LLM_TIMEOUT_MS` (optional). Tuning settings with defaults: `AI_LLM_TIMEOUT_MS`, `AI_TURN_BUDGET_MS`, `AI_MAX_REPLIES_PER_CONVERSATION_PER_HOUR` / `_PER_DAY`, `CHANNEL_META_TIMEOUT_MS`, `CHANNEL_REPLY_RETRY_*`, `API_RATE_PER_KEY_PER_MINUTE`, `API_RATE_PER_ADDRESS_PER_MINUTE`, `API_MAX_BODY_BYTES`.
+

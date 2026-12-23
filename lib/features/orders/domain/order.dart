@@ -146,7 +146,8 @@ class OrderStatus {
         return const <StatusAction>[
           StatusAction(status: delivered, label: 'Mark as delivered'),
           StatusAction(status: returned, label: 'Mark as returned', destructive: true),
-          StatusAction(status: cancelled, label: 'Cancel order', destructive: true),
+          // The parcel is out: this only records a request (the server keeps the order in transit).
+          StatusAction(status: cancelled, label: 'Request cancel', destructive: true),
         ];
       case delivered:
         return const <StatusAction>[
@@ -157,8 +158,15 @@ class OrderStatus {
     }
   }
 
+  /// Cancelling an order whose parcel is with the courier only records a request: the order stays in
+  /// transit until the parcel comes back (the server decides, this only words the dialog).
+  static bool isCancelRequest(String from, String to) => from == inTransit && to == cancelled;
+
   /// A sentence about what the move does to stock, for the confirmation dialog.
   static String? stockNote(String from, String to) {
+    if (isCancelRequest(from, to)) {
+      return 'The stock stays taken until the parcel is back and you mark the order as returned. Then it goes back to your inventory.';
+    }
     if (to == confirmed) return 'Stock is taken from your inventory when you confirm.';
     if ((to == cancelled || to == returned) && from != needsReview && from != pending) {
       return 'The stock taken for this order goes back to your inventory.';
@@ -234,6 +242,7 @@ class Order {
     this.courierWeightGrams,
     this.courierBookedAt,
     this.courierSyncedAt,
+    this.cancelRequestedAt,
   });
 
   final String id;
@@ -276,8 +285,15 @@ class Order {
   final DateTime? courierBookedAt;
   final DateTime? courierSyncedAt;
 
+  /// The owner (or the courier) asked to cancel while the parcel was out. The order stays in transit and its
+  /// stock stays taken until the parcel is back and the order is marked returned.
+  final DateTime? cancelRequestedAt;
+
   /// A parcel exists at the courier.
   bool get hasParcel => courierConsignmentId != null;
+
+  /// A cancel is waiting for the parcel to come back.
+  bool get cancelRequested => status == OrderStatus.inTransit && cancelRequestedAt != null;
 
   /// A booking is running (or was cut off and is locked for a few minutes).
   bool get isBooking => courierStatus == 'booking' && !hasParcel;
@@ -361,6 +377,7 @@ class Order {
       courierWeightGrams: (json['courier_weight_grams'] as num?)?.toInt(),
       courierBookedAt: DateTime.tryParse((json['courier_booked_at'] as String?) ?? ''),
       courierSyncedAt: DateTime.tryParse((json['courier_synced_at'] as String?) ?? ''),
+      cancelRequestedAt: DateTime.tryParse((json['cancel_requested_at'] as String?) ?? ''),
     );
   }
 

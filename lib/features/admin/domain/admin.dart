@@ -429,3 +429,72 @@ class AdminConfig {
   final List<AdminBenchmark> benchmarks;
   final AdminKnowledgePack? pack;
 }
+
+/// One thing that is wrong right now, as the watchdog reports it.
+class AdminProblem {
+  const AdminProblem({required this.code, required this.critical, required this.count, required this.detail});
+
+  final String code;
+  final bool critical;
+  final int count;
+  final String detail;
+
+  factory AdminProblem.fromJson(Map<String, dynamic> json) => AdminProblem(
+        code: _text(json['code']),
+        critical: json['severity'] == 'critical',
+        count: _whole(json['count']),
+        detail: _text(json['detail']),
+      );
+}
+
+/// The System health screen. Counts only, no customer data.
+class AdminHealth {
+  const AdminHealth({
+    required this.checkedAt,
+    required this.problems,
+    required this.parts,
+    required this.lastBackupOk,
+    required this.lastBackupAt,
+    required this.usage,
+  });
+
+  final DateTime? checkedAt;
+
+  /// Null when the checks could not run. That is not the same as an empty list.
+  final List<AdminProblem>? problems;
+
+  /// Part of the system (channels, queue, ...) to its counts.
+  final Map<String, Map<String, int>> parts;
+
+  /// Null when no backup was ever recorded.
+  final bool? lastBackupOk;
+  final DateTime? lastBackupAt;
+
+  /// Tokens in the last 24 hours by short shop reference, most first.
+  final Map<String, int> usage;
+
+  factory AdminHealth.fromJson(Map<String, dynamic> json) {
+    final snapshot = json['snapshot'] is Map ? Map<String, dynamic>.from(json['snapshot'] as Map) : <String, dynamic>{};
+    final backup = snapshot['backup'] is Map ? snapshot['backup'] as Map : const <String, dynamic>{};
+    final problems = json['problems'];
+    final usage = snapshot['usage'];
+    return AdminHealth(
+      checkedAt: _time(json['checkedAt']),
+      problems: problems is List
+          ? <AdminProblem>[for (final p in problems) if (p is Map) AdminProblem.fromJson(Map<String, dynamic>.from(p))]
+          : null,
+      parts: <String, Map<String, int>>{
+        for (final part in snapshot.entries)
+          if (part.key != 'backup' && part.value is Map)
+            part.key: <String, int>{for (final e in (part.value as Map).entries) '${e.key}': _whole(e.value)},
+      },
+      lastBackupOk: backup['last_run_ok'] is bool ? backup['last_run_ok'] as bool : null,
+      lastBackupAt: _time(backup['last_success_at']),
+      usage: <String, int>{
+        if (usage is List)
+          for (final r in usage)
+            if (r is Map) _text(r['shop']): _whole(r['tokens']),
+      },
+    );
+  }
+}

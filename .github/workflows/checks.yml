@@ -1,0 +1,104 @@
+name: Backend checks
+
+# The checks that must pass before the backend changes. It is called by CI and by both deploy workflows, so a
+# deploy never runs on code that failed a test (R-09): TypeScript tests and type-check, deno check on every Edge
+# Function (R-17), the SQL checks and the database test against a real PostgreSQL with pgvector (R-17), and the
+# secret scan (Phase 1).
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  functions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: "2.9.9"
+
+      - name: No secrets in the repository
+        run: python3 tools/check_no_secrets.py
+
+      - name: AI code never touches cost prices
+        run: python3 tools/check_ai_no_private.py
+
+      - name: Fraud network keeps its privacy promises
+        run: python3 tools/check_fraud_privacy.py
+
+      - name: Content Generator keeps its database promises
+        run: python3 tools/check_content.py
+
+      - name: Ad Plan Generator keeps its database promises
+        run: python3 tools/check_adplan.py
+
+      - name: Billing keeps its money and privacy promises
+        run: python3 tools/check_billing.py
+
+      - name: Logs hold no tokens, phones, addresses or message text
+        run: python3 tools/check_log_privacy.py
+
+      - name: Edge Function and AI tests
+        run: node --experimental-strip-types --test "supabase/functions/_shared/**/*.test.ts"
+
+      - name: Type-check the shared code
+        run: |
+          npm install --no-save --no-audit --no-fund typescript@5 @types/node@22
+          cat > tsconfig.ci.json <<'JSON'
+          {
+            "compilerOptions": {
+              "target": "ES2022", "module": "ESNext", "moduleResolution": "Bundler",
+              "strict": true, "noEmit": true, "allowImportingTsExtensions": true,
+              "lib": ["ES2023", "DOM"], "types": ["node"], "skipLibCheck": true,
+              "noUnusedLocals": true
+            },
+            "include": ["supabase/functions/_shared/**/*.ts"]
+          }
+          JSON
+          npx tsc -p tsconfig.ci.json
+
+      - name: Type-check every Edge Function (deno check)
+        run: |
+          set -e
+          for dir in supabase/functions/*/; do
+            name="$(basename "$dir")"
+            [ "$name" = "_shared" ] && continue
+            echo "deno check $name"
+            deno check --no-lock "$dir/index.ts"
+          done
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Order status flow matches the database
+        run: python3 tools/check_order_flow.py
+
+      - name: Apply every migration and run the isolation, replay, race and fix tests
+        run: bash tools/audit/db/run.sh

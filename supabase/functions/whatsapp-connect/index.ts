@@ -4,9 +4,10 @@
 //
 //   GET  ?n=<nonce>                          -> {ok, app_id, config_id, graph_version, coexistence} (public values only)
 //   POST {n, event, code, waba_id, phone_number_id, error_message?} -> {ok: true} | {ok: false, error}
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { createChannelRuntime } from "../_shared/channels/runtime.ts";
 import { type WaConnectDeps, completeWhatsAppSignup, getSignupPageConfig } from "../_shared/whatsapp/connect.ts";
+import { safeError } from "../_shared/log.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -83,7 +84,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     });
     return json(200, result);
   } catch (error) {
-    console.error("whatsapp-connect failed", error instanceof Error ? error.message : error);
+    console.error("whatsapp-connect failed", safeError(error));
     return json(500, { ok: false, error: "Something went wrong. Go back to the app and try again." });
   }
 });

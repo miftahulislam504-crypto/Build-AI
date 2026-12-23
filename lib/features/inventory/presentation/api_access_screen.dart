@@ -3,6 +3,7 @@ import 'package:build_ai/core/theme/tokens.dart';
 import 'package:build_ai/core/widgets/app_button.dart';
 import 'package:build_ai/core/widgets/app_input.dart';
 import 'package:build_ai/core/widgets/confirm_dialog.dart';
+import 'package:build_ai/core/widgets/empty_state.dart';
 import 'package:build_ai/core/widgets/form_label.dart';
 import 'package:build_ai/core/widgets/inline_notice.dart';
 import 'package:build_ai/core/widgets/screen_scaffold.dart';
@@ -168,7 +169,13 @@ class _ApiAccessScreenState extends ConsumerState<ApiAccessScreen> {
         const FormLabel('Your keys'),
         keys.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, stack) => const InlineNotice.error('Could not load your keys.'),
+          error: (error, stack) => EmptyState(
+            icon: Icons.error_outline,
+            title: 'Could not load your keys',
+            message: 'Check your connection and try again.',
+            actionLabel: 'Try again',
+            onAction: () => ref.invalidate(apiKeysProvider),
+          ),
           data: (list) {
             if (list.isEmpty) {
               return Text('No keys yet.', style: text.bodyMedium);

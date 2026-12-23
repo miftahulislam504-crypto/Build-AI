@@ -12,6 +12,10 @@ class AiException implements Exception {
   String toString() => message;
 }
 
+/// How many rows the live lists keep. Both stay under the 1000 rows the API returns per request.
+const int _chatWindow = 500;
+const int _questionWindow = 500;
+
 class AiRepository {
   AiRepository(this._client);
 
@@ -67,21 +71,27 @@ class AiRepository {
     await _client.from('conversations').delete().eq('id', conversationId);
   }
 
+  /// The latest [_chatWindow] messages of a chat, oldest first. Asking for the oldest first with no limit gave the
+  /// first 1000 messages of a long chat and left out the newest ones.
   Stream<List<ChatMessage>> watchMessages(String conversationId) {
     return _client
         .from('messages')
         .stream(primaryKey: <String>['id'])
         .eq('conversation_id', conversationId)
-        .order('created_at')
-        .map((rows) => rows.map(ChatMessage.fromJson).toList());
+        .order('created_at', ascending: false)
+        .limit(_chatWindow)
+        .map((rows) => rows.map(ChatMessage.fromJson).toList().reversed.toList());
   }
 
+  /// The latest [_questionWindow] questions, newest first. Open ones are recent (they expire with the chat window), so
+  /// they are always inside it. Every question the shop ever had used to be sent to the phone.
   Stream<List<OwnerQuestion>> watchQuestions(String shopId) {
     return _client
         .from('owner_questions')
         .stream(primaryKey: <String>['id'])
         .eq('shop_id', shopId)
         .order('created_at', ascending: false)
+        .limit(_questionWindow)
         .map((rows) => rows.map(OwnerQuestion.fromJson).toList());
   }
 

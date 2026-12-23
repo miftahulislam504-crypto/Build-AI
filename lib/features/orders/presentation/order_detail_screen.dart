@@ -44,12 +44,16 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
   Future<void> _changeStatus(Order order, StatusAction action) async {
     if (_busy) return;
     final stockNote = OrderStatus.stockNote(order.status, action.status);
+    final cancelRequest = OrderStatus.isCancelRequest(order.status, action.status);
     if (action.destructive) {
       final ok = await confirmDialog(
         context,
         title: '${action.label}?',
         message: <String>[
-          'Order #${order.orderNo} will be marked as ${OrderStatus.label(action.status).toLowerCase()}. This cannot be undone.',
+          if (cancelRequest)
+            'Order #${order.orderNo} stays "In transit" because the parcel is with the courier. Ask the courier to bring it back.'
+          else
+            'Order #${order.orderNo} will be marked as ${OrderStatus.label(action.status).toLowerCase()}. This cannot be undone.',
           if (stockNote != null) stockNote,
         ].join(' '),
         confirmLabel: action.label,
@@ -66,9 +70,14 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
       _notice = null;
     });
     try {
-      await ref.read(orderRepositoryProvider).setStatus(order.id, status, allowShort: allowShort);
+      final updated = await ref.read(orderRepositoryProvider).setStatus(order.id, status, allowShort: allowShort);
       refreshOrders(ref, orderId: order.id, customerId: order.customerId);
-      if (mounted) setState(() => _notice = 'Order is now ${OrderStatus.label(status).toLowerCase()}.');
+      if (mounted) {
+        // The server may keep the order where it is (a cancel while the parcel is out): say what really happened.
+        setState(() => _notice = updated.status == status
+            ? 'Order is now ${OrderStatus.label(status).toLowerCase()}.'
+            : 'Cancel requested. The order stays ${OrderStatus.label(updated.status).toLowerCase()} until the parcel is back.');
+      }
     } on OrderException catch (e) {
       if (e.isShortStock && mounted) {
         final confirm = await confirmDialog(
@@ -175,7 +184,10 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
 
   Widget _content(BuildContext context, Order order) {
     final text = Theme.of(context).textTheme;
-    final actions = OrderStatus.actions(order.status);
+    // A second cancel request is refused by the server, so the button is not shown again.
+    final actions = OrderStatus.actions(order.status)
+        .where((a) => !(order.cancelRequested && a.status == OrderStatus.cancelled))
+        .toList();
     final events = ref.watch(orderEventsProvider(order.id));
     final canEdit = !OrderStatus.isFinal(order.status);
 
@@ -206,6 +218,12 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
         if (order.isTest) ...<Widget>[
           const InlineNotice.info(
             'This order came from the test chat. It is not counted in your sales and cannot be confirmed.',
+          ),
+          const SizedBox(height: AppSpacing.m),
+        ],
+        if (order.cancelRequested) ...<Widget>[
+          const InlineNotice.info(
+            'A cancel was requested while the parcel is with the courier. When the parcel is back, mark the order as returned and the stock goes back to your inventory.',
           ),
           const SizedBox(height: AppSpacing.m),
         ],
@@ -339,9 +357,12 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
             padding: EdgeInsets.all(AppSpacing.l),
             child: Center(child: CircularProgressIndicator()),
           ),
-          error: (_, __) => const Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpacing.m),
-            child: Text('Could not load the history.'),
+          error: (_, __) => EmptyState(
+            icon: Icons.error_outline,
+            title: 'Could not load the history',
+            message: 'Check your connection and try again.',
+            actionLabel: 'Try again',
+            onAction: () => ref.invalidate(orderEventsProvider(order.id)),
           ),
           data: (list) {
             if (list.isEmpty) {

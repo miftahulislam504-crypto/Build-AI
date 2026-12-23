@@ -91,4 +91,29 @@ void main() {
     final bare = Shop.fromJson(<String, dynamic>{'id': 's2', 'name': 'No plan'});
     expect(bare.planExpiresAt, isNull);
   });
+
+  test('AdminHealth keeps "checks could not run" apart from "no problems"', () {
+    final unknown = AdminHealth.fromJson(<String, dynamic>{'checkedAt': null, 'problems': null, 'snapshot': <String, dynamic>{}});
+    expect(unknown.problems, isNull);
+    expect(unknown.lastBackupOk, isNull);
+
+    final health = AdminHealth.fromJson(<String, dynamic>{
+      'checkedAt': '2026-12-23T06:00:00.000Z',
+      'problems': <dynamic>[
+        <String, dynamic>{'code': 'backup_failed', 'severity': 'critical', 'count': 1, 'detail': 'The last backup failed.'},
+      ],
+      'snapshot': <String, dynamic>{
+        'queue': <String, dynamic>{'waiting': 3, 'oldest_minutes': 12},
+        'backup': <String, dynamic>{'last_run_ok': false, 'last_success_at': '2026-12-20T06:00:00.000Z'},
+        'usage': <dynamic>[
+          <String, dynamic>{'shop': 'aaaaaaaa', 'tokens': 500},
+        ],
+      },
+    });
+    expect(health.problems!.single.critical, isTrue);
+    expect(health.parts['queue'], <String, int>{'waiting': 3, 'oldest_minutes': 12});
+    expect(health.parts.containsKey('backup'), isFalse);
+    expect(health.lastBackupOk, isFalse);
+    expect(health.usage, <String, int>{'aaaaaaaa': 500});
+  });
 }

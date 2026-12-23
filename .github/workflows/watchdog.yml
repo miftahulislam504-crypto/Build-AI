@@ -1,0 +1,49 @@
+name: Watchdog
+
+# Once an hour it asks the ops-health function whether anything is wrong: customer messages waiting, failed
+# events, replies that did not reach the customer, a cron job that stopped, a payment without a plan. If
+# something is wrong, or the check cannot run, this workflow fails, and GitHub emails you about the failed run
+# (R-10, R-11). Turn on "Actions" notifications in your GitHub settings.
+#
+# Needs two REPOSITORY secrets (environment secrets are not read here): SUPABASE_PROJECT_REF (already used by the deploys) and OPS_HEALTH_TOKEN (a long
+# random text, the same value as the function secret OPS_HEALTH_TOKEN). Without the token it only warns.
+# No `environment:` on the job, on purpose: a job in an environment with Required reviewers waits for a person
+# before every run, so a scheduled check would never run by itself.
+# Why hourly: a private repository has a monthly Actions quota and GitHub counts at least one minute per job.
+# Every 15 minutes is about 2,900 minutes a month (GitHub Free includes 2,000); hourly is about 750. In a public
+# repository the minutes are free, so you may use "*/15 * * * *". Minute 17 avoids the busy start of the hour.
+# GitHub stops scheduled workflows in a repository with no activity for 60 days: push something or run it by hand.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      OPS_HEALTH_TOKEN: ${{ secrets.OPS_HEALTH_TOKEN }}
+    steps:
+      - name: Ask the health check
+        run: |
+          if [ -z "$SUPABASE_PROJECT_REF" ] || [ -z "$OPS_HEALTH_TOKEN" ]; then
+            echo "::warning::SUPABASE_PROJECT_REF or OPS_HEALTH_TOKEN is not set, so nothing is being watched."
+            exit 0
+          fi
+          code=$(curl -sS --max-time 40 -o health.json -w "%{http_code}" \
+            -H "Authorization: Bearer $OPS_HEALTH_TOKEN" \
+            "https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/ops-health?strict=1" || echo "000")
+          echo "ops-health answered $code"
+          cat health.json 2>/dev/null | head -c 4000 || true
+          echo
+          if [ "$code" = "200" ]; then
+            echo "Nothing is wrong."
+            exit 0
+          fi
+          echo "::error::Something needs attention (HTTP $code). Read the problems above; each one says what to check first."
+          exit 1

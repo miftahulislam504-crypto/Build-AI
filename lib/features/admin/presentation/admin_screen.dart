@@ -25,7 +25,13 @@ class AdminScreen extends ConsumerWidget {
       children: <Widget>[
         isAdmin.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, __) => const EmptyState(title: 'Not available', message: 'Could not check this account. Try again.'),
+          error: (_, __) => EmptyState(
+            icon: Icons.error_outline,
+            title: 'Could not check this account',
+            message: 'Check your connection and try again.',
+            actionLabel: 'Try again',
+            onAction: () => ref.invalidate(isAdminProvider),
+          ),
           data: (allowed) {
             if (!allowed) {
               return const EmptyState(title: 'Not allowed', message: 'This account is not an admin.');
@@ -101,6 +107,8 @@ class _AdminHome extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l, vertical: AppSpacing.xs),
           child: Column(
             children: <Widget>[
+              row(Icons.monitor_heart_outlined, 'System health', 'Problems now, queue, channels, couriers, backup', '/more/admin/health'),
+              const Divider(),
               row(Icons.payments_outlined, 'Payments', 'bKash payments to check and approve', '/more/admin/payments', waiting: counts?.pendingPayments),
               const Divider(),
               row(Icons.storefront_outlined, 'Shops', 'Find a shop, give a plan, change extra messages', '/more/admin/shops'),

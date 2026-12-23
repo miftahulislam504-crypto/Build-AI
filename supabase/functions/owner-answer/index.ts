@@ -4,11 +4,12 @@
 //   -> {status: "answered" | "expired" | "not_found" | "not_open" | "invalid" | "error", message?, saved?}
 // POST {action: "dismiss", question_id}
 //   -> {status: "dismissed" | "not_found" | "not_open"}
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { notifyOwnerChannelBroken } from "../_shared/ai/notify.ts";
 import { answerOwnerQuestion, dismissOwnerQuestion } from "../_shared/ai/owner_loop.ts";
 import { createChannelRuntime } from "../_shared/channels/runtime.ts";
 import { deliverToConversation } from "../_shared/channels/worker.ts";
+import { safeError } from "../_shared/log.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -95,7 +96,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     );
     return json(200, result);
   } catch (error) {
-    console.error("owner-answer failed", error instanceof Error ? error.message : error);
+    console.error("owner-answer failed", safeError(error));
     return json(500, { error: "Could not send the answer. Try again." });
   }
 });

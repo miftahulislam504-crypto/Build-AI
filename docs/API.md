@@ -107,13 +107,16 @@ curl -X PATCH "https://<project-ref>.supabase.co/functions/v1/public-api/v1/item
 | 400 | The body is not valid. The message says which field. |
 | 401 | Missing, wrong or revoked key. |
 | 404 | Unknown route or method. |
+| 413 | The body is larger than 1 MB. |
+| 429 | Too many requests. Wait the number of seconds in the `Retry-After` header. |
 | 500 | Something failed on our side. Try again. |
 
 ## Limits
 
 - 200 items or updates per call.
 - Names up to 200 characters.
-- Rate limiting is not added yet.
+- 120 requests a minute per API key, and 300 a minute per network address. Above that the answer is 429 with a `Retry-After` header (seconds). Send fewer, larger calls (up to 200 items each) instead of many small ones.
+- Request body up to 1 MB.
 
 ## Embeddings (semantic search)
 

@@ -152,7 +152,7 @@ class _BookCourierScreenState extends ConsumerState<BookCourierScreen> {
       refreshOrders(ref, orderId: order.id, customerId: order.customerId);
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Something went wrong. Try again.');
+      if (mounted) setState(() => _error = 'Could not confirm the booking. Check the order before you book again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

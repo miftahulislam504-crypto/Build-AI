@@ -1,22 +1,6 @@
 # EZ Sales AI - Progress
 
-Last updated: 18 Dec 2026
-
-> **Verification status correction — 18 Dec 2026**
->
-> This section supersedes older "not run", "never run", and "not compiled" statements below wherever they conflict with the latest verification confirmed by the project owner. Historical phase notes are retained as a record of what was true when they were written; they are not the current status.
->
-> **Owner-confirmed completed verification**
-> - Flutter application Compile/Run verification: PASS.
-> - GitHub Actions CI verification: PASS.
-> - Supabase database migration verification: PASS.
-> - Real Gemini/AI model verification: PASS.
-> - Real Meta Messenger integration verification: PASS.
-> - Real WhatsApp integration verification: PASS.
->
-> **Documentation rule:** Do not re-open the above items as pending unless a new regression or failing run is observed. For future changes, record the verification date, workflow/run URL or test evidence, environment (staging/production), and exact scope. Owner-confirmed status is distinguished from independently inspected GitHub evidence.
->
-> **Remaining work:** Reconcile each phase's historical checklist with the completed verification evidence; separately track any genuinely outstanding release, legal, billing-policy, account-deletion, pricing, or production-operations tasks. A successful integration/build check does not by itself imply Play Store release readiness or legal approval.
+Last updated: 23 Dec 2026
 
 Stack (decided): Flutter (Android + Web), Supabase (Auth, Postgres + pgvector, Storage, Edge Functions, Realtime),
 GitHub Actions for builds, Vercel for the web app. LLM: Gemini. Email alerts via Resend. No Firebase anywhere.
@@ -39,6 +23,199 @@ GitHub Actions for builds, Vercel for the web app. LLM: Gemini. Email alerts via
 | 11 | Billing and Launch | **Code written, never run**: not against a database, bKash, Supabase, Vercel, Google Play or Flutter (the Dart and the billing page were written without a compiler or browser). TypeScript tests pass (703 in all, 46 new). The SQL is untested and the bKash message format comes from public examples: see `docs/phases/PHASE-11.md`. **No in-app account deletion yet (Google Play requires it).** |
 
 Rule: at the end of every phase the whole project is delivered as one ZIP, and this file is updated.
+
+## Strengthening plan, Phase S0: production audit and baseline (18 Dec 2026)
+
+Plan: `docs/BUILD_AI_SYSTEM_STRENGTHENING_PLAN.md` (Release 0). The plan is written for Firebase; this project runs on Supabase, so every item is applied to the Supabase equivalent (table in `docs/system-audit/CURRENT_STATE.md`). The numbers S0 to S6 below are the plan's Release 0 to 6, not the build phases 0 to 11 above.
+
+| Phase | Subject | Status |
+|---|---|---|
+| S0 | Audit and baseline | **Done in code and sandbox; the production half is waiting for you** |
+| S1 | Critical data and security fixes (with the 18 fixable risks from the register) | **Done in code and sandbox; your part is a short list below** |
+| S2 | Order, stock and billing integrity | **Done in code and sandbox (R-18, R-15); the Dart was not compiled; a short list below is yours** |
+| S3 | AI accuracy and channel reliability | **Done in code and sandbox; not run against Gemini, Meta or Supabase; a short list below is yours** |
+| S4 | Courier and multimodal hardening | **Done in code and sandbox; no courier or Meta media was run for real; a short list below is yours** |
+| S5 | Performance and cost | **Done in code and sandbox for the database and the Edge Functions; the Dart was parsed, not compiled; the cache saving and the model routing are not verified (no Gemini here); a short list below is yours** |
+| S6 | Operational readiness and UX | **Done in code and sandbox; the Dart was not compiled; no screen was run; see "Release 6" at the end** |
+
+### Done (S0)
+- [x] Read the code, no product code changed. New: `docs/system-audit/` (`CURRENT_STATE.md`, `RISK_REGISTER.md`, `BASELINE_METRICS.md`, `DATA_FLOW_MAP.md`), the plan copied to `docs/`, and `tools/audit/` (database tests, finding reproductions, baseline SQL).
+- [x] All 707 TypeScript tests, `tsc --strict` and the 7 `tools/check_*.py` pass. `deno check` of the 24 entry points: 1 type error (`embed-items/index.ts:89`, TS2352).
+- [x] **All 15 migrations apply cleanly to a real PostgreSQL 16 with pgvector** (first time the SQL has run anywhere). `tools/audit/db/run.sh`: 59 checks, 58 pass, 1 known finding. No cross-shop read or write (25 shop-owned tables, storage, owner functions), no anonymous access, stock and bKash approval apply once on replay, courier booking claims once, two sessions racing for the same order or the last daily reply are safe.
+- [x] Dart: 163 files parse (`dart format`). `flutter analyze` and `flutter test` could not run here.
+- [x] 20 risks recorded. Six are reproduced by `tools/audit/findings.test.ts` (marked `todo`, so the run stays green; **all six are fixed since 19 Dec and the file is gone, see S1**): R-01 and R-02 (the guard accepts a price the customer typed or an old price from the chat), R-03 (pause or owner takeover while the AI is writing does not stop the send), R-04 (a send that fails is never retried), R-05 (a retried turn stores the customer message twice), R-06 (a repeated manual order makes two orders).
+
+### Left for you (S0)
+- [ ] Run `tools/audit/baseline_metrics.sql` in the Supabase SQL editor and send the result table (CSV). Run the cron query at the bottom of that file separately. **Check the project's plan and backups (R-08)**: Supabase makes daily backups only on Pro and above, and Storage files are not in them.
+- [ ] Run **CI** on GitHub (the Dart changes since 9 Dec were never compiled) and send the log if anything fails (R-17). Re-run **Deploy functions**.
+- [ ] Tell me which of `supabase/optional/*_cron.sql` you have run (R-10).
+
+## Strengthening plan, risk fixes and Phase S1 (19 Dec 2026)
+
+Asked for: fix the risks in `docs/system-audit/RISK_REGISTER.md` first, then Phase 1. Almost every Phase 1 item is itself a risk from the register (R-08, R-09, R-10, R-13, R-16, R-17), so the two were done together, risks in priority order. The tenant isolation, private data and replay tests of Phase 1 were already green in S0 and still are.
+
+Verified here: **757 TypeScript tests**, `tsc --strict`, **`deno check` on all 25 Edge Functions (0 errors)**, 9 `tools/check_*.py`, and **85 database checks on a real PostgreSQL 16 with pgvector (all 17 migrations apply; 0 known findings)**. Workflow YAML parses. Not verified: the Dart changes (no Flutter SDK here), the GitHub workflows (not run on GitHub), anything against Supabase, Meta, Gemini or a courier.
+
+### Done
+- [x] **R-01, R-02** The guard accepts a price only from this turn's tool results, the order draft, the delivery charge and the owner's answer, never from what the customer typed or an old reply (`guard.ts`, `text.ts`). Sizes, quantities, phones and address numbers keep the old rule. Known side effect: if the AI repeats the customer's number to refuse it ("900 is not possible"), the guard asks it to rephrase once. 3 eval cases added (174 total).
+- [x] **R-03** The pipeline asks again, after the reply is written and before it is saved or counted, whether the AI is still active, the chat is not blocked or taken over, and the channel is not paused or off schedule; the worker looks once more right before the send. A blocked reply leaves no usage behind.
+- [x] **R-04** A reply Meta refuses for a passing reason (rate limit, outage) is kept and sent again by the sweep with growing waits (5 tries, dropped after 60 minutes, or when anything newer is in the chat, or when the owner paused). No new AI call, no new usage. Lasting failures mark the reply `delivery: failed`. Failed events are kept 30 days instead of 48 hours (R-11).
+- [x] **R-05** A retried turn finds its first customer message (`messages.external_key`); an AI order carries an idempotency key, so the same confirming message never makes a second order and the owner is not told twice.
+- [x] **R-06** `create_manual_order` has a new form with a request key; the old form is no longer callable from the app. The app keeps one key per press and changes it only after the server said no. DB test: same key twice gives one order and one stock movement.
+- [x] **R-07** Time limits: model 40 s, embeddings 8 s, email 10 s, Meta 10 s, content 90 s; a whole AI turn has a 90 s budget under the 120 s conversation lock; retry waits have jitter. A turn over budget ends as an error and is retried without saving anything twice.
+- [x] **R-12** One chat gets at most 20 AI replies an hour and 80 a day (settings); the owner still sees the customer's message.
+- [x] **R-13** Public API: 120 requests a minute per key, 300 per address, 1 MB body limit, 429 with Retry-After.
+- [x] **R-14** The payment webhook secret in the URL is off unless `BILLING_ALLOW_URL_SECRET` is set; header and Bearer always work.
+- [x] **R-19** Every order event records who made it (`owner`, `ai`, `courier`, `system`) through a trigger; older rows stay empty.
+- [x] **R-10, R-11, R-15** `ops_health()` lists what is wrong (messages waiting, failed events, undelivered replies, AI errors, stuck courier bookings, negative stock, payments without plan or credits, cron jobs that stopped); the `ops-health` function serves it to `.github/workflows/watchdog.yml`, which fails (so GitHub emails you) every 15 minutes it finds a problem. `supabase/optional/all_cron.sql` replaces the six cron files (tested twice on stub objects: 8 jobs, no duplicates).
+- [x] **R-08** `tools/backup/backup.sh` and `restore_drill.sh`, runbook `docs/runbooks/backup-restore.md`. Run here on the test database: dump, encrypt, decrypt, restore, row counts match.
+- [x] **R-09, R-17** `checks.yml` (TypeScript tests, `tsc`, `deno check` on every function, SQL checks, secret scan, log check, and the database test on PostgreSQL with pgvector) is called by CI and by both deploy workflows (`needs: checks`). `production` and `staging` environments; manual runs choose the target. `embed-items` type error fixed.
+- [x] **R-16 (partly)** Fraud rows record `hash_version`; `fraud_hash(value, version)` exists. See "Still open".
+- [x] **R-20 (partly)** `supabase-js` pinned to 2.120.1 in 25 files, Supabase CLI pinned to 3.7.0. CI uploads the resolved `pubspec.lock`.
+- [x] **Phase 1 extras** `tools/check_no_secrets.py` (keys, private keys, committed `.env`), `tools/check_log_privacy.py` plus `_shared/log.ts` `safeError`: every logged error is masked (phones, e-mails, tokens) and shortened; the check fails the build if a log call passes an unmasked error or a name like token, phone, address.
+- [x] Moved the six reproduced findings into permanent tests (`channels/reliability.test.ts`, `pipeline.test.ts`, `replay.sql`) and deleted `tools/audit/findings.test.ts`. TypeScript tests went from 707 to 757, database checks from 59 to 85.
+- [x] Mistake caught on the way: I briefly overwrote `_shared/http.ts` (it already existed). Restored from your zip; my helpers live in `_shared/timeouts.ts`. Nothing else in the repository was lost.
+
+### Left for you (S1)
+- [ ] **Run CI on GitHub** (push this ZIP) and send me the log if anything is red. This is the first time the workflows, `deno check` in CI and the Dart changes (`request_key.dart`, the order screen) run on a real runner.
+- [ ] GitHub, Settings, Environments, **production**: tick Required reviewers. Optionally create **staging** with a second Supabase project (`docs/RELEASE.md`, section 6).
+- [ ] Add the repository secret **`OPS_HEALTH_TOKEN`** (`openssl rand -hex 32`), re-run Deploy functions, turn on GitHub failed-workflow emails. Without it the watchdog only warns.
+- [ ] Run **`supabase/optional/all_cron.sql`** once (fill in project URL and service key). If you already ran the older cron files this is safe: same job names.
+- [ ] **Backup:** check your Supabase plan (Database, Backups). Run `tools/backup/backup.sh` against the real project, then `restore_drill.sh` on a throwaway PostgreSQL, and tell me the numbers.
+- [ ] Commit `pubspec.lock` (download it from the CI run, artifact `pubspec.lock`).
+- [ ] Apply the two new migrations by pushing (`20261218000000_idempotency.sql`, `20261218010000_ops_and_limits.sql`), then Deploy functions.
+
+### Still open (not done on purpose)
+- ~~R-18~~ Done in S2 (below), with the rule recommended here. Tell me if you want the opposite rule.
+- **R-15 rest:** only what a refund does to used and unused credit (a Terms decision, yours). The per-event ledger is done in S2.
+- **R-16 rest:** looking up with two keys at once. Do not rotate the fraud key until this is built (`docs/runbooks/fraud-hash-rotation.md`).
+- Dart is still uncompiled here; `flutter analyze` and `flutter test` have never run on these files.
+
+## Strengthening plan, Phase S2: order, stock and billing integrity (19 Dec 2026)
+
+Plan: Release 2 (workstreams D and F). One new migration: `supabase/migrations/20261219000000_order_stock_credit_integrity.sql`. The old function bodies are copied from the migrations that made them; only the marked parts are new.
+
+Verified here: **760 TypeScript tests** (757 before), `tsc --strict`, **`deno check` on all 25 Edge Functions (0 errors)**, 9 `tools/check_*.py`, and **121 database checks on a real PostgreSQL 16 with pgvector (all 18 migrations apply; 0 known findings, 0 failures)**, 36 of them new in `tools/audit/db/integrity.sql`. **Not verified:** the Dart (`order.dart`, `order_detail_screen.dart`, `test/order_models_test.dart`) was written without a compiler; `flutter analyze` and `flutter test` have not run on it.
+
+### Done
+- [x] **R-18, a cancel while the parcel is out is a request.** When an order is `in_transit` and "cancel" is pressed (or the courier says "cancelled"), the order stays `in_transit` with `orders.cancel_requested_at` set and its stock stays taken. When the parcel is back and the order is marked `returned` (by hand or by the courier), the stock goes back, once. A parcel that is delivered anyway clears the request. A second press is refused, and the courier repeating itself writes one history line, not three. The status flow itself did not change. Cancel before pickup (`booked`, `confirmed`) behaves as before: stock back at once, once.
+- [x] **Order status flow, checked in full.** A test walks all 64 status pairs and proves exactly the 15 documented moves are allowed and nothing else (`cancelled` and `returned` are final, nothing goes backwards).
+- [x] **Stock returns once, proved:** cancel after confirm, return after cancel (refused), return twice (refused), and the courier sending "cancelled" or "returned" three times in a row each change stock once.
+- [x] **App.** The button on an order in transit says "Request cancel", the dialog says the order stays in transit and the stock stays out, the notice after pressing it says "Cancel requested" instead of "Order is now cancelled", a banner shows while a request waits, and the button is hidden once a request exists (`order.dart`, `order_detail_screen.dart`).
+- [x] **Owner email.** A courier cancel on a parcel that is out used to say "stock is back in your inventory", which was false. It now says the parcel is not back yet and what to do (`notify.ts`, `cancel_requested` in `couriers/service.ts`, `runtime.ts`). `applyStatus` can answer `held` besides `moved` and `skipped`.
+- [x] **R-15, credit ledger.** Every reply paid from an extra pack writes one row in `credit_events` in the same transaction as the counter (`ai_consume_reply`). Replies paid before this migration are carried by one `opening` row per shop. `credit_balance(shop)` = `credits.delta` + `credit_events.delta`. `credit_ledger_mismatches()` lists shops whose ledger differs from the usage counter or whose balance is below zero; `ops_health()` reports that as **critical** (`credit_ledger_mismatch`). Owners can read their own ledger; nobody but the server can write it.
+- [x] **ops_health** also warns (`cancel_waiting_parcel`) when a cancel request has waited 14 days for its parcel. No customer data in it.
+- [x] Runbook: `docs/runbooks/stock-and-credit.md` (both alerts, step by step). Register updated (R-15, R-18).
+
+### Left for you (S2)
+- [ ] Push this ZIP so **CI** runs the Dart (`flutter analyze`, `flutter test`) and send me the log if anything is red. This is the main thing I could not check.
+- [ ] Apply the new migration by pushing, then **Deploy functions** (the courier and notify code changed).
+- [ ] **R-18 rule:** I used the rule I recommended, taking your "go ahead" as approval. Tell me if you want stock back at once instead.
+- [ ] **Refund policy** (Terms): what happens to used and unused credit when a payment is refunded. Nothing was built for it.
+- [ ] Parcel lost: there is no state for it. For now the runbook says not to put the stock back into sellable stock (`docs/runbooks/stock-and-credit.md`). Say if you want a state for it.
+
+### Not looked at in S2 (said plainly)
+- Plan items D1 (structured `needs_review` reason codes), D2 (CSV/API sync against a manual stock edit), D3 (review screen) and D4 (invoice accuracy) were **not reviewed** in this phase. I did not read that code, so I make no claim about it.
+- The `opening` backfill ran on an empty database in the test, so it has never run on real data. It is one insert, but check `select * from public.credit_ledger_mismatches();` once after applying the migration: it should return no rows.
+
+### Next
+S3 is below. Next is S4 (courier and multimodal hardening). Needs your go-ahead.
+
+## Strengthening plan, Phase S3: AI accuracy and channel reliability (20 Dec 2026)
+
+Plan: Release 3 (workstreams B and C). Two new migrations: `20261220000000_event_retry_dead_letter.sql` and `20261220010000_ai_search_freshness.sql` (the old function bodies are copied; only the marked parts are new). Much of B and C was already done in S1 (R-01 to R-05, R-07, R-12), so I first read what was there and worked only on the gaps.
+
+Verified here: **821 TypeScript tests** (760 at the start of S3), `tsc --strict`, **`deno check` on all 25 Edge Functions (0 errors)**, 9 `tools/check_*.py`, and **142 database checks on a real PostgreSQL 16 with pgvector (all 20 migrations apply; 0 failures)**, 21 of them new in `tools/audit/db/reliability.sql`. **Not verified:** anything against Gemini, Meta or a real Supabase; the Dart was not touched (no Flutter SDK here).
+
+### Done
+- [x] **R-21 Dead letters.** A customer message that used all its tries stayed `processing` for ever: the sweep skipped it and nothing closed it, so the customer was never answered and nobody was told. Now such a message becomes `failed` (`last_error` starts with `gave_up:`) and the owner gets an owner question with the customer's words (app list and the usual email, at most 3 open per chat). Messages the shop or chat no longer exists for are closed at once, without retries.
+- [x] **R-22 Retry.** Before: 3 tries in about 3 minutes, so a short model outage lost messages. Now 6 tries with waits of 30 s, 1, 2, 4, 8 min (max 10, up to 20 % jitter), and a message older than 60 minutes is no longer answered (owner told instead). All numbers are function secrets (`CHANNEL_MAX_ATTEMPTS`, `CHANNEL_RETRY_BASE_SECONDS`, `CHANNEL_RETRY_MAX_SECONDS`, `CHANNEL_EVENT_EXPIRE_MINUTES`). The sweep reports `deadLetters` in its answer. Runbook: `docs/runbooks/queue-and-dead-letters.md`.
+- [x] **C1, C2 proved by tests.** The same webhook delivered twice, or again after it was answered, makes one reply. Messages delivered in the wrong order reach the model in the order written. Two chats never mix. Both webhooks now log (counts only) a body that is not JSON and the number of ignored entries.
+- [x] **R-23 Guard numbers.** The digits of an id or a timestamp in a tool result used to count as "allowed numbers" (a UUID such as `7b1e5042-...` could let the price 5042 through). Keys `id`, `item_id`, `variant_id`, `updated_at`, `checked_at`, `created_at` are skipped.
+- [x] **R-24 Guard promises.** The reply is blocked (the model gets one chance to fix it, then the usual hold message) when it: promises free delivery, a guarantee, a warranty, a refund, a return or an exchange, or an offer that this turn's shop data does not say (a saved answer, an item description, the owner's answer; free delivery is also fine when the delivery charge is 0); names a delivery day ("tomorrow") or a delivery time ("3 days", "2 hours") that the shop data does not say; shows an order summary without the total the server worked out; or says the order is received when no order exists. A sentence that refuses or hands over to the owner ("I will ask whether there is a guarantee") is not a promise. Words such as "নেই" and "if" are deliberately not treated as refusals, because promises use them too.
+- [x] **R-24 Order placed, reply blocked.** If the order was saved but the reply stays wrong, the customer now gets a fixed true message ("we have your order details, the owner will check") instead of "your question was passed to the owner".
+- [x] **B1, B2 Tools.** Item search results carry `updated_at` and `checked_at`; a stock number nobody touched for 45 days (`AI_STALE_STOCK_DAYS`, 0 turns it off) is marked `stock_may_be_outdated`; an item with several variants is marked `choose_variant`. The three read tools stop after 15 s (`AI_TOOL_TIMEOUT_MS`) and say `error_kind: timeout` or `failed` so the model cannot read it as "nothing found". A quantity such as 2.5 is refused instead of cut to 2. Known limit: `updated_at` also changes when the embedding is refreshed, so it means "last touched", not strictly "stock last counted".
+- [x] **R-25 Learned answers.** An answer the owner chooses to remember never replaces an earlier answer to the same question. A different answer is saved **not approved** (the AI ignores it) and the owner decides in the existing Knowledge screen. The API answers `needsReview: true`; the app does not show a notice for it yet.
+- [x] **B7 Eval.** 22 new cases (196 in all): delivery times, return and warranty answers, things not in the data, variants, order totals, repeated confirmations, and injections that try to set a total, ignore stock or promise free delivery. The gate now needs four zeros: cost leaks, wrong price or stock, **duplicate orders**, **order total errors**.
+- [x] **R-26 Meta rules.** I compared the WhatsApp numbers with Meta's own pricing page (19 Dec 2026): 1,000 free service messages per number and month matches. Meta allows the free entry window up to 7 days; we keep 72 hours (safe side). Meta counts the month in the messaging account's time zone, we count a UTC month; the buffer of 100 absorbs the difference. `META_POLICY` records version and date; `ops-health` shows it and says when a quarterly review is due (information only, it never turns the watchdog red). Runbook: `docs/runbooks/meta-policy-review.md`.
+
+### Left for you (S3)
+- [ ] **Run the eval against Gemini:** `tools/ai_eval.ts` with your key (196 cases). The new guard rules were tested with scripted models only. Real chats may hit the hold message more often; send me the report and I will tune the word lists. The gate must show four zeros.
+- [ ] Apply the two new migrations by pushing, then **Deploy functions**. After applying, `select * from public.channel_dead_letter(6, 60);` on the real project closes any messages that are already stuck and reports them once; run it by hand the first time and read the result.
+- [ ] **Meta's AI Providers terms** (since 15 Jan 2026): ask Meta or a lawyer whether a shop-owned sales assistant falls under them. I am not giving a legal reading (`docs/runbooks/meta-policy-review.md`).
+- [ ] Push this ZIP so CI runs once more (it still has the Dart from S1 and S2 to compile).
+
+### Not done in S3 (said plainly)
+- **Dead letter replay** (plan: "may"): not built, on purpose. The owner is told about every dead letter; replaying old customer messages could answer a situation that has changed. Say if you want it.
+- **Schedule time zone:** the off-hours schedule always uses `Asia/Dhaka` and does not read `shops.timezone`. Fine while every shop is in Bangladesh.
+- **Trace ID per tool call** (B2): left for S6 (logging). **Voice and image confidence** (B4): belongs to S4.
+- **Not looked at:** B6 "last_reviewed_at" and expiry flags on learned answers; the Knowledge screen was not changed.
+
+## Strengthening plan, Phase S4: courier and multimodal hardening (21 Dec 2026)
+
+Plan: Release 4 (workstream E, and M6 from B4 and G3). One new migration: `20261221000000_courier_hardening.sql` (only `courier_record_status` is a copied function body; one marked line is new). I read the courier and media code first and worked only on real gaps; the audit result is in `docs/system-audit/RISK_REGISTER.md` (R-27 to R-33). No Dart file was changed.
+
+Verified here: **933 TypeScript tests** (821 at the start of S4; 112 new), `tsc --strict`, **`deno check` on all 25 Edge Functions (0 errors)**, all `tools/check_*.py`, and **199 database checks on a real PostgreSQL 16 with pgvector (all 21 migrations apply; 0 failures)**, 57 of them new in `tools/audit/db/courier.sql`. I also broke each new protection on purpose (5xx not unknown, no refresh gate, no COD check, no settling of an open attempt, unguarded token save, voice guard off, no length check, quality ignored) and confirmed a test fails each time. **Not verified: any real courier API, Messenger or WhatsApp media, Gemini, or Flutter.** The couriers' answers in the tests are written from the SDK and plugin documents of Phase 7, not from the couriers' own pages.
+
+### Done
+- [x] **R-27 A booking that got no answer is never repeated blindly.** Every booking attempt is written down before the courier is called (`courier_booking_attempts`: started, succeeded, failed, unknown; only the courier, our reference, the COD and weight sent, the error kind, the HTTP code and a short note of ours; never an answer body or a login). A server error `500`, `502` or `504` to a booking now counts as "a parcel may exist", like a timeout (`503` and `429` are a clear no). Before, they freed the order at once. After the 5-minute lock, a booking is no longer allowed to go through blind: **Steadfast** is asked for our reference (`status_by_invoice`): a parcel found is saved on the order with the numbers of the first try and nothing is booked again; a clear JSON "no such parcel" frees the order. **The other four couriers** have no documented look-up, so the owner checks the courier panel and presses **Book twice** (the first press explains, a second press 10 seconds to 15 minutes later books). No Dart change was needed. A booking now reuses the same reference (`BAI-12`). See `docs/runbooks/courier-booking.md`.
+- [x] **R-28 COD.** The cash to collect must be a whole number from 0 to the order total the server holds (it was 0 to 10 million). Lower is allowed (advance paid), higher is refused before anything is sent.
+- [x] **R-29 Pathao login.** One request at a time renews the token of an account (a 30-second lease in the database); the others wait up to 4 seconds and use the new token. A renewed token is saved only if the stored login is still the one the request used and nobody saved in between, so a request that was running while the owner entered a new password, or while the account was disconnected, no longer writes the old login back. A failure to save a token no longer fails the call.
+- [x] **R-30 Check backoff.** A parcel whose check keeps failing is checked after 30, 60, 120, 240 and at most 360 minutes (`COURIER_POLL_MINUTES` is the base); one good answer resets it. `orders.courier_sync_failures`.
+- [x] **R-31 Smaller courier fixes.** A Paperfly answer with an error code is a failed check, not the status "Booked". Paperfly tracking (a POST that only reads) and the Pathao login no longer count as "a parcel may exist" when they get no answer: a lost Pathao login answer used to hold the order for 5 minutes for nothing.
+- [x] **The five-courier test matrix** (`couriers/conformance.test.ts`, 59 tests): for each of Steadfast, Pathao, RedX, Paperfly and CarryBee: a good booking, a refused login on a booking and on a read, no answer, each of `500/502/504/503/429`, a refused parcel (`422`), an answer without a parcel id, a retried read, no login part in any message, and a table of every documented status word (the table is in the runbook).
+- [x] **Test workflow for your own accounts:** `tools/courier_check.ts` (login and stores, look-up by reference, status, one test parcel, cancel). It never prints a login, and `--book` on a courier without a test server needs `--yes`.
+- [x] **R-32 Voice and picture files are looked at before a model is paid for** (`media/inspect.ts`): picture size (JPEG, PNG, WebP) and voice length (MP4/M4A, Ogg, WAV, FLAC) come from the file header. A picture under 64 pixels is "too small to see", a cut-off or damaged file "could not be opened", a voice message over 120 seconds "too long" (the customer is asked for a shorter one), one under half a second "could not be understood". None makes a model call. An audio type whose length cannot be read (MP3, WebM, AMR, bare AAC) is opened only up to 600 000 bytes. Settings: `MEDIA_MAX_AUDIO_SECONDS`, `MEDIA_MIN_IMAGE_SIDE`, `MEDIA_MAX_UNKNOWN_LENGTH_AUDIO_BYTES` (optional).
+- [x] **R-32 A voice message cannot confirm an order by itself.** If a voice message in the turn was only partly clear or has numbers, `submit_order` with `customer_confirmed=true` is refused by the code; the customer must type the confirmation. A clear voice "ji confirm" without numbers still works. The hints to the AI now name product, variant, quantity, name, phone and address.
+- [x] **R-33 Pictures.** The first model look also says whether the product can be made out and how many different products are shown. A blurry or cut-off photo is not matched by guessing and the owner is not asked: the customer is asked for a clearer photo. A photo of two or more different products is not matched to one: the customer is asked which one.
+- [x] Temporary files: checked, nothing to fix. Files live in memory for one turn; download links and message text of an event are cleared when it ends or is given up.
+
+### Left for you (S4)
+- [ ] **Try a courier for real** with `tools/courier_check.ts` (see the last part of `docs/runbooks/courier-booking.md`). The two answers I most need: (1) does Steadfast `--lookup` say FOUND for a parcel you booked and "no such parcel" for a made-up reference (the whole Steadfast repair of an unknown booking depends on it), and (2) what does each courier do when it gets the same reference twice (rejects it, or makes a second parcel). With (2) I can add the same kind of check for the other four.
+- [ ] Apply the new migration by pushing, then **Deploy functions**.
+- [ ] Try a real Messenger or WhatsApp **photo and voice message** (a short one, a long one over 2 minutes, a blurry photo). The MP4 audio type for Gemini (`MEDIA_MP4_AUDIO_MIME`) is still untried.
+- [ ] Push this ZIP so CI runs once more (it still has the Dart from S1 and S2 to compile).
+
+### Not done in S4 (said plainly)
+- **No automatic look-up for Pathao, RedX, Paperfly or CarryBee.** I found no documented call that finds a parcel by our reference for them, so the owner decides (two presses of Book). Paperfly tracks by reference, but its answer for an unknown reference is not documented, so I did not guess.
+- **No button to link a parcel found in a courier panel to the order.** The owner can cancel it in the panel and book again, or mark the order by hand. A button would be a new feature, so I left it.
+- **A rare race remains:** if the owner enters a new login while an older request with the old login is running and failing, that old request can show the account as "needs reconnect". Connecting again fixes it.
+- **Courier webhooks:** the couriers are only polled, as before; there is nothing to verify or deduplicate.
+- **Not touched:** image size limits beyond the small-picture rule, HEIC and GIF files (trusted only for their type), the Gemini model's audio quality.
+
+## Strengthening plan, Phase S5: performance and cost (22 Dec 2026)
+
+Plan: Release 5 (workstream H, and the pagination part of A4). One new migration: `20261222000000_release5_performance.sql` (only `analytics_daily` is a copied function body; the changed condition is marked). I measured first, on a large made-up dataset, and changed only what the numbers pointed at. Before and after, same data: `docs/system-audit/BASELINE_METRICS.md` section 5; repeat with `tools/perf/run.sh`.
+
+Verified here: **953 TypeScript tests** (933 at the start of S5; 20 new), `tsc --strict` with the CI settings (it found a typing error in one of my tests that `node --test` did not; fixed), **`deno check` on all 25 Edge Functions (0 errors)**, all 9 `tools/check_*.py`, and **241 database checks on a real PostgreSQL 16 with pgvector (all 22 migrations apply; 0 failures)**, 42 of them new in `tools/audit/db/release5.sql`. I broke the new protections on purpose and confirmed a test fails each time: an open orders policy (6 failures), an analytics range that drops the first instant of a day, one cut in UTC, one a day short, a budget count that forgets the new log; in TypeScript the clock back at the start of the prompt, cached tokens not added up, the summary asked without the shop, and an error escaping from the counter. One change did not fail any test: an analytics range end that is inclusive instead of exclusive. It cannot change the answer (the extra day is thrown away by the join), so it is not a gap. The Dart: **9 new tests for the paging helper pass** (`test/paged_fetch_test.dart`, pure Dart, run here with a stand-in for `flutter_test` because pub.dev is unreachable) and all Dart files parse. **Not verified: Flutter (`flutter analyze` and `flutter test` did not run; the three repository files that changed call the Supabase client in a way I could not compile), Gemini (so the cache saving), a real Supabase project.**
+
+### Done
+- [x] **R-34 The slowest thing in the app was the ownership check, not the data.** The seven owner read policies (`items`, `conversations`, `messages`, `orders`, `owner_questions`, `customers`, `order_events`) called `owns_shop()` for every row, and Postgres cannot fold a security definer function into the query. `my_shop_ids()` reads the user's shop once per query. Same rule, same result; write policies and all other tables untouched. A busy shop (20,000 orders): order status count 134 ms to 5 ms, customer list 196 ms to 25 ms, inbox 27 ms to 2 ms. 16 owners opening the app at once: each waited 4.6 s, now 146 ms.
+- [x] **R-35 `analytics_daily` asks for a time range instead of comparing the Dhaka date of each order**, so the index on `created_at` is used: the 7-day chart on Home 137 ms to 0.5 ms. Dhaka has no daylight saving, so the days are exactly the same; tests check the first and last instant of a day, a one-day range, test orders and the old formula day by day.
+- [x] **R-36 Lists were cut at 1000 rows without a word** (the API returns at most 1000; I checked the Supabase documentation). The CSV export of a catalogue over 1000 items stopped at 1000, and the costs were read with no order, so some items could get a blank or wrong `cost_price` in the file. The customer list asked for 2000 and got 1000. New `lib/core/utils/paged_fetch.dart` reads page by page with a total order (the id after the date or name); used by the customer list and both reads of the export.
+- [x] **R-39 Chat and inbox.** A chat loaded its oldest messages with no limit (a long chat showed the first 1000 and missed the newest); it now loads the newest 500, oldest first. The owner questions list loaded every question the shop ever had; it now loads the newest 500 (open ones are recent).
+- [x] **R-38 Every model call is counted** (`ai/metering.ts`, table `ai_token_log`): the rolling summary, content drafts (including ones the guard throws away), ad plans and the daily sample chips. The monthly budget email (`ai_tokens_since`) used to count chat replies only; it now adds both. A failed or timed-out call returns no usage and is not counted (the invoice is the last word). Counting never breaks the feature: a failed insert is ignored.
+- [x] **Reports for you** (server only): `ai_usage(since, shop)` by shop, feature and channel; per chat from `ai_runs` (queries in `docs/runbooks/ai-cost.md`); `ai_usage_spikes` and a new warning `ai_usage_spike` in `ops-health` when a shop used at least 500,000 tokens in 24 hours and at least 5 times its own average day of the 7 days before. Shown as a short shop reference and numbers only.
+- [x] **R-37 The admin AI health panel** counted at most the first 1000 runs (unordered); it now counts in the database (`ai_run_summary`).
+- [x] **R-40 `ai_runs` index and retention.** `ai_runs` had no index for a time range without a shop (the budget check and the admin panel scanned all of it): admin query 132 ms to 2 ms on 600,000 runs. The table grows forever; `all_cron.sql` has a new optional job `ai-delete-old-runs` (180 days) for `ai_runs` and `ai_token_log`. Neither holds customer text.
+- [x] **R-41 The clock moved to the end of the system prompt** (it was in the first line and changed every minute; Gemini serves the start of a request from its cache when it is the same as an earlier one, and the documentation says to put what changes at the end). The summary of the earlier chat now sits before the clock, so the rules and shop facts are the same on every turn. No rule changed (a test lists the critical ones). New: `ai_runs.cached_tokens` and `ai_runs_daily.cached_input_percent`, so the effect can be seen after deploy instead of assumed.
+- [x] **Load test of the database** (`tools/perf/`): the hot reply counter (one shop, 64 clients) does about 1,570 a second with the lock that stops two replies taking the last slot, far above any real shop, so no sharded counter is needed. The dashboard load is in the table above.
+- [x] Checked, nothing to change: product images are shown only on the item form (one signed link, no list with images), so there is nothing to thumbnail or cache; the indexes for orders, messages, items and customers fit their queries; the webhook already only validates, saves and answers.
+
+### Left for you (S5)
+- [ ] **Push so the migration is applied first, then Deploy functions.** The new code writes `ai_runs.cached_tokens` and `ai_token_log`; functions that run before the migration fail to log a run.
+- [ ] **Run `supabase/optional/all_cron.sql` once more** if you want the 180-day clean-up (it re-creates every job under the same name; nine rows expected at the end).
+- [ ] **Run `tools/ai_eval.ts` against Gemini** (the prompt order changed) and, after a day of traffic, look at `select * from public.ai_runs_daily order by day desc limit 14;`. If `cached_input_percent` stays 0, the cache is not used and there is no saving; nothing is lost. The cache needs at least 4,096 input tokens for `gemini-3.5-flash`; I did not measure how long our prompt and tool list are.
+- [ ] **Check Settings, API, "Max rows" in your Supabase project.** The paging assumes 1000 (the default). If you set it lower, a list stops early; if higher, nothing changes.
+- [ ] Push this ZIP so CI runs once more: **the Dart of S1, S2 and now S5 was never compiled** (R-17).
+- [ ] Still waiting from S0: the result of `tools/audit/baseline_metrics.sql` on your project (the real latency, error and cost numbers; mine are from a sandbox database).
+
+### Not done in S5 (said plainly)
+- **No cheaper model for customer replies.** It needs an eval on the real model to show the answers are as good; that cannot run here. `ai_usage` now shows which feature costs what, which is the data to decide with. A cheaper model for the summary and the chips would save almost nothing (they are a small part of the cost) and a model that does not accept the thinking setting would stop the summary without a message, so I did not add it.
+- **The rolling summary still runs inside the reply** (an extra model call about every fifth turn of a long chat). Running it alongside would leave the summary one step behind, so I left it.
+- **Flutter profiling, Edge Function cold starts and region, Gemini latency, web bundle and font size: not measured.** None of them can be measured in this sandbox. `watchOrders` still fetches every column of 300 orders (a Supabase stream cannot choose columns); no Riverpod rebuilds were changed without a measurement.
+- **The load test is the database only** (pgbench). A webhook spike through the Edge Functions, a large import, a month-end billing run and Gemini's quota need a staging project.
+- **No cost screen in the app.** The reports are SQL and the watchdog; a screen would be a new feature.
 
 ## Lighter blue pass (14 Dec 2026)
 
@@ -503,3 +680,56 @@ Written, never run against Gemini or a database.
 - Still open: Web Push, CarryBee area mapping.
 
 CarryBee area mapping is not built: the city/zone endpoints could not be confirmed. Booking works without them. Needs CarryBee's API document.
+
+## Release 6 - Operational readiness (22 Dec 2026)
+
+- New migration `20261223000000_release6_alerts.sql` (`ops_health_extra`): channel needs reconnect, courier tracking failing. `ops-health` reads it.
+- New runbooks: meta-outage, ai-wrong-answer, security-incident, bad-deploy (with smoke test).
+- Courier screens: clearer error messages.
+- Tests: 953 TypeScript tests pass; `ops-health` type check passes; the new SQL function ran against stub tables only. Dart not compiled.
+- Still open: ops view in Admin (I3), alerts for webhook signature failures, permission denials and failed backups, accessibility and other UX checks (K), incident and rollback rehearsal.
+- To deploy: Deploy database, then Deploy functions.
+
+## Release 6, the rest (23 Dec 2026)
+
+One new migration: `20261224000000_release6_ops_view.sql` (additive; `ops_health_extra` is replaced and keeps its two checks).
+
+### Done
+- [x] **Admin, System health (I3):** the problems the watchdog sees, plus counts for channels, queue, AI, billing, courier, refused requests, backup and the top 10 shops by tokens (8 characters of the shop id). No customer data. `ops-health` and the screen share `_shared/ops/health.ts`.
+- [x] **Alerts (I2):** wrong webhook signature or secret (10 in about 2 hours), wrong API key or a non-admin calling Admin (30), last backup failed, last good backup over 8 days old. Counts per hour only, kept 30 days.
+- [x] **`backup.sh` records each run**, success or failure.
+- [x] **UX and accessibility (K):** 8 load errors now have a **Try again** button; item pictures have screen reader labels; the "Remember this answer" checkbox is read with its text; the remove-picture button is larger (about 20 px to 26 px). Checked, nothing to change: every icon button has a tooltip.
+- [x] **Rehearsal:** `docs/runbooks/incident-rehearsal.md` (what ran in a sandbox, what you run for real).
+
+Verified: **960 TypeScript tests**, `tsc --strict` with the CI settings, `deno check` on every Edge Function, all `tools/check_*.py`, **264 database checks** on PostgreSQL 16 with pgvector, `backup.sh` (success and failure) and `restore_drill.sh` run for real. Dart: all files parse; the new model test passes (run with stand-ins for `test`/`expect`); `dart analyze` of `lib/` against Flutter 3.32.8, riverpod 2.6.1 and go_router 16.3.0 gives the same results before and after the change (no new issue). That is not `flutter analyze` (some packages were stubbed or missing), and no screen was run or looked at.
+
+### Left for you
+- [ ] Push: **Deploy database first**, then Deploy functions, then the Build workflow.
+- [ ] Do the three steps in `incident-rehearsal.md` on your project.
+- [ ] On a phone and in a browser: open Admin, System health; try keyboard Tab order, a screen reader and the largest text size.
+
+### Not done (said plainly)
+- Direct database reads refused by row level security are not counted (they return empty rows without an error). Only refusals by the Edge Functions are.
+- Supabase's own daily backups cannot be checked; the backup alerts cover `backup.sh` only.
+- "Tool failure" counts are not on the health screen: `ai_runs` does not record them.
+- Keyboard order, screen reader behaviour, contrast on glass surfaces and large text overflow need a real device. Blue and grey text on the pale `ice` colour is below 4.5:1 (3.9 and 4.4); colours were not changed.
+- A flood of refused requests now costs one small database call each.
+
+## Watchdog fix (23 Dec 2026)
+
+Asked for: fix the watchdog before the first push. No product code changed (one comment in `ops-health` and one in `all_cron.sql`).
+
+### Done
+- [x] **Approval block.** `watchdog.yml` used `environment: production`. With Required reviewers on that environment (as `docs/RELEASE.md` says to set), every scheduled check would wait for a person, so no alert would come. The line is removed; the job now reads **repository** secrets only.
+- [x] **Actions quota.** Every 15 minutes is about 2,900 runs a month, each counted as at least one minute; GitHub Free includes 2,000 minutes a month for private repositories. Now hourly (`17 * * * *`), about 750. In a public repository you may set `*/15 * * * *` again.
+- [x] Docs match: `RELEASE.md` (also: Required reviewers in a private repository needs GitHub Enterprise), `watchdog-alerts.md`, `ai-cost.md`. S6 status in the table above corrected.
+- [x] Checked here: all workflow YAML parses; the watchdog script run with a stand-in `curl` (no secrets: warning, exit 0; HTTP 200: exit 0; HTTP 503: exit 1); 960 TypeScript tests; all `tools/check_*.py`. **Not run on GitHub.** `deno check` and the database tests were not run again (only comments changed in those files).
+
+### Trade-off
+- An alert can now arrive an hour or more late (GitHub may delay scheduled runs). `ai_errors` looks back only 1 hour, so a short burst of AI errors can be missed if a run is late.
+
+### Left for you
+- [ ] Keep `SUPABASE_PROJECT_REF` and `OPS_HEALTH_TOKEN` as **repository** secrets. If they exist only inside the `production` environment, the watchdog stays green with a warning and watches nothing.
+- [ ] After the deploy: Actions, Watchdog, Run workflow. The log must not say "nothing is being watched".
+
+Still out of date, not touched here: two lines in `docs/RELEASE.md` say in-app account deletion does not exist (it was built on 17 Dec and is untested).

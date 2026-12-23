@@ -39,6 +39,7 @@ import 'package:build_ai/features/admin/presentation/admin_reports_screen.dart';
 import 'package:build_ai/features/admin/presentation/admin_screen.dart';
 import 'package:build_ai/features/admin/presentation/admin_shops_screen.dart';
 import 'package:build_ai/features/admin/presentation/admin_trace_screen.dart';
+import 'package:build_ai/features/admin/presentation/admin_health_screen.dart';
 import 'package:build_ai/features/fraud/presentation/fraud_screen.dart';
 import 'package:build_ai/features/orders/presentation/manual_order_screen.dart';
 import 'package:build_ai/features/orders/presentation/order_detail_screen.dart';
@@ -242,6 +243,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                       ),
                       GoRoute(path: 'plans', pageBuilder: (context, state) => fadePage(state: state, child: const AdminPlansScreen())),
                       GoRoute(path: 'reports', pageBuilder: (context, state) => fadePage(state: state, child: const AdminReportsScreen())),
+                      GoRoute(path: 'health', pageBuilder: (context, state) => fadePage(state: state, child: const AdminHealthScreen())),
                       GoRoute(path: 'trace', pageBuilder: (context, state) => fadePage(state: state, child: const AdminTraceScreen())),
                       GoRoute(path: 'config', pageBuilder: (context, state) => fadePage(state: state, child: const AdminConfigScreen())),
                     ],

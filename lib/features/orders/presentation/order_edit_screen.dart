@@ -3,6 +3,7 @@ import 'package:build_ai/core/utils/number_parse.dart';
 import 'package:build_ai/core/validation/validators.dart';
 import 'package:build_ai/core/widgets/app_button.dart';
 import 'package:build_ai/core/widgets/app_input.dart';
+import 'package:build_ai/core/widgets/empty_state.dart';
 import 'package:build_ai/core/widgets/form_label.dart';
 import 'package:build_ai/core/widgets/inline_notice.dart';
 import 'package:build_ai/core/widgets/screen_scaffold.dart';
@@ -121,7 +122,15 @@ class _OrderEditScreenState extends ConsumerState<OrderEditScreen> {
         title: 'Edit order',
         onBack: _back,
         backLabel: 'Order',
-        children: const <Widget>[InlineNotice.error('Could not load this order.')],
+        children: <Widget>[
+          EmptyState(
+            icon: Icons.error_outline,
+            title: 'Could not load this order',
+            message: 'Check your connection and try again.',
+            actionLabel: 'Try again',
+            onAction: () => ref.invalidate(orderProvider(widget.orderId)),
+          ),
+        ],
       ),
       data: (order) {
         if (order == null) {

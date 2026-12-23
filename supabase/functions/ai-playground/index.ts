@@ -6,10 +6,11 @@
 //       guard_failures, usage, model}
 // POST {action: "test_email"}
 //   -> {sent: boolean, note?: string}   sends a test alert email to the signed-in owner
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { runTurn } from "../_shared/ai/pipeline.ts";
 import { createRuntime } from "../_shared/ai/runtime.ts";
 import { notifyOwnerLimitReached, notifyOwnerAboutQuestions, sendEmail } from "../_shared/ai/notify.ts";
+import { safeError } from "../_shared/log.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -116,7 +117,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       model: runtime.llm.model,
     });
   } catch (error) {
-    console.error("ai-playground failed", error instanceof Error ? error.message : error);
+    console.error("ai-playground failed", safeError(error));
     return json(500, { error: "The AI could not answer right now. Try again." });
   }
 });

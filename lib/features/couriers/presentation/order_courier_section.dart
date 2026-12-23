@@ -45,7 +45,7 @@ class _OrderCourierSectionState extends ConsumerState<OrderCourierSection> {
     } on CourierException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Something went wrong. Try again.');
+      if (mounted) setState(() => _error = 'That did not work. Check your connection and try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

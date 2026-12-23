@@ -13,10 +13,19 @@ name: Deploy functions
 # and the optional ADPLAN_* settings (the stronger model and the time limits of the Ad plan job; without them
 # it uses the chat model with high thinking)
 # and the optional billing settings (BILLING_WEBHOOK_SECRET: the secret of the bKash message receiver; BILLING_URL:
-# the billing page address in emails, default is APP_URL plus /billing.html).
-# Runs by itself when a push to main changes a function (or supabase/config.toml). It can also be run by hand.
+# the billing page address in emails, default is APP_URL plus /billing.html; BILLING_ALLOW_URL_SECRET: set to true only
+# if the SMS forwarding app cannot send a header) and OPS_HEALTH_TOKEN (the secret of the watchdog, see watchdog.yml).
+# Runs by itself when a push to main changes a function (or supabase/config.toml), and only after the backend
+# checks pass (R-09). It can also be run by hand, and by hand you choose the target: staging or production (see
+# deploy-db.yml and docs/RELEASE.md). The production environment can require your approval before it runs.
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: "Where to deploy"
+        type: choice
+        options: [production, staging]
+        default: production
   push:
     branches: [main]
     paths: ["supabase/functions/**", "supabase/config.toml"]
@@ -27,9 +36,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
   deploy:
+    needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    environment: ${{ inputs.target || 'production' }}
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
@@ -88,17 +102,20 @@ jobs:
       ADPLAN_RUN_BUDGET_MS: ${{ secrets.ADPLAN_RUN_BUDGET_MS }}
       BILLING_WEBHOOK_SECRET: ${{ secrets.BILLING_WEBHOOK_SECRET }}
       BILLING_URL: ${{ secrets.BILLING_URL }}
+      BILLING_ALLOW_URL_SECRET: ${{ secrets.BILLING_ALLOW_URL_SECRET }}
+      OPS_HEALTH_TOKEN: ${{ secrets.OPS_HEALTH_TOKEN }}
+      CONTENT_LLM_TIMEOUT_MS: ${{ secrets.CONTENT_LLM_TIMEOUT_MS }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.7.0
 
       - name: Set function secrets
         run: |
           args=()
-          for name in EMBEDDING_API_KEY EMBEDDING_BASE_URL EMBEDDING_MODEL GEMINI_API_KEY GEMINI_MODEL GEMINI_THINKING_LEVEL RESEND_API_KEY NOTIFY_FROM_EMAIL APP_URL META_APP_ID META_APP_SECRET META_VERIFY_TOKEN TOKEN_ENCRYPTION_KEY META_GRAPH_VERSION META_LOGIN_CONFIG_ID FACEBOOK_REDIRECT_URI MEDIA_ENABLED MEDIA_MP4_AUDIO_MIME META_WA_CONFIG_ID META_WA_COEXISTENCE WHATSAPP_FREE_SERVICE_MESSAGES WHATSAPP_FREE_BUFFER WHATSAPP_NEAR_RATIO WHATSAPP_FEP_WINDOW_HOURS WHATSAPP_FIRST_REPLY_HOURS COURIER_STEADFAST_URL COURIER_PATHAO_URL COURIER_PATHAO_SANDBOX_URL COURIER_REDX_URL COURIER_REDX_SANDBOX_URL COURIER_PAPERFLY_URL COURIER_CARRYBEE_URL COURIER_CARRYBEE_SANDBOX_URL COURIER_DEFAULT_WEIGHT_GRAMS COURIER_POLL_MINUTES COURIER_POLL_MAX_DAYS COURIER_POLL_BATCH COURIER_TIMEOUT_MS COURIER_RUN_BUDGET_SECONDS SMS_GATEWAY_URL SMS_GATEWAY_METHOD SMS_GATEWAY_FORMAT SMS_GATEWAY_HEADERS SMS_GATEWAY_BODY SMS_GATEWAY_OK_TEXT ADPLAN_MODEL ADPLAN_THINKING_LEVEL ADPLAN_THINKING_BUDGET ADPLAN_MAX_OUTPUT_TOKENS ADPLAN_TIMEOUT_MS ADPLAN_RUN_BUDGET_MS BILLING_WEBHOOK_SECRET BILLING_URL AI_MONTHLY_TOKEN_BUDGET BUDGET_ALERT_EMAIL; do
+          for name in EMBEDDING_API_KEY EMBEDDING_BASE_URL EMBEDDING_MODEL GEMINI_API_KEY GEMINI_MODEL GEMINI_THINKING_LEVEL RESEND_API_KEY NOTIFY_FROM_EMAIL APP_URL META_APP_ID META_APP_SECRET META_VERIFY_TOKEN TOKEN_ENCRYPTION_KEY META_GRAPH_VERSION META_LOGIN_CONFIG_ID FACEBOOK_REDIRECT_URI MEDIA_ENABLED MEDIA_MP4_AUDIO_MIME META_WA_CONFIG_ID META_WA_COEXISTENCE WHATSAPP_FREE_SERVICE_MESSAGES WHATSAPP_FREE_BUFFER WHATSAPP_NEAR_RATIO WHATSAPP_FEP_WINDOW_HOURS WHATSAPP_FIRST_REPLY_HOURS COURIER_STEADFAST_URL COURIER_PATHAO_URL COURIER_PATHAO_SANDBOX_URL COURIER_REDX_URL COURIER_REDX_SANDBOX_URL COURIER_PAPERFLY_URL COURIER_CARRYBEE_URL COURIER_CARRYBEE_SANDBOX_URL COURIER_DEFAULT_WEIGHT_GRAMS COURIER_POLL_MINUTES COURIER_POLL_MAX_DAYS COURIER_POLL_BATCH COURIER_TIMEOUT_MS COURIER_RUN_BUDGET_SECONDS SMS_GATEWAY_URL SMS_GATEWAY_METHOD SMS_GATEWAY_FORMAT SMS_GATEWAY_HEADERS SMS_GATEWAY_BODY SMS_GATEWAY_OK_TEXT ADPLAN_MODEL ADPLAN_THINKING_LEVEL ADPLAN_THINKING_BUDGET ADPLAN_MAX_OUTPUT_TOKENS ADPLAN_TIMEOUT_MS ADPLAN_RUN_BUDGET_MS BILLING_WEBHOOK_SECRET BILLING_URL BILLING_ALLOW_URL_SECRET OPS_HEALTH_TOKEN CONTENT_LLM_TIMEOUT_MS AI_MONTHLY_TOKEN_BUDGET BUDGET_ALERT_EMAIL; do
             value="${!name}"
             if [ -n "$value" ]; then args+=("$name=$value"); fi
           done
@@ -119,6 +136,9 @@ jobs:
           fi
           if [ -z "$BILLING_WEBHOOK_SECRET" ]; then
             echo "::warning::BILLING_WEBHOOK_SECRET is not set. The payment-webhook function answers 503, so forwarded bKash messages are not used (you approve every payment by hand)."
+          fi
+          if [ -z "$OPS_HEALTH_TOKEN" ]; then
+            echo "::warning::OPS_HEALTH_TOKEN is not set. The ops-health function answers 503 and the watchdog cannot tell you when something breaks (see docs/RELEASE.md)."
           fi
           if [ "${#args[@]}" -gt 0 ]; then
             supabase secrets set --yes --project-ref "$SUPABASE_PROJECT_REF" "${args[@]}"

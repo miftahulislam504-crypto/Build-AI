@@ -5,6 +5,7 @@ import 'package:build_ai/core/utils/number_parse.dart';
 import 'package:build_ai/core/widgets/app_button.dart';
 import 'package:build_ai/core/widgets/app_input.dart';
 import 'package:build_ai/core/widgets/choice_group.dart';
+import 'package:build_ai/core/widgets/empty_state.dart';
 import 'package:build_ai/core/widgets/form_label.dart';
 import 'package:build_ai/core/widgets/inline_notice.dart';
 import 'package:build_ai/core/widgets/screen_scaffold.dart';
@@ -397,7 +398,16 @@ class ItemPickerSheet extends ConsumerWidget {
         constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.7),
         child: items.when(
           loading: () => const Padding(padding: EdgeInsets.all(AppSpacing.xl), child: Center(child: CircularProgressIndicator())),
-          error: (_, __) => const Padding(padding: EdgeInsets.all(AppSpacing.xl), child: Text('Your products could not be loaded. Try again.')),
+          error: (_, __) => SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: EmptyState(
+              icon: Icons.error_outline,
+              title: 'Could not load your products',
+              message: 'Check your connection and try again.',
+              actionLabel: 'Try again',
+              onAction: () => ref.invalidate(contentItemsProvider),
+            ),
+          ),
           data: (list) {
             if (list.isEmpty) {
               return Padding(

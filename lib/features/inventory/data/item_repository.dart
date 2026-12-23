@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:build_ai/core/utils/csv.dart';
+import 'package:build_ai/core/utils/paged_fetch.dart';
 import 'package:build_ai/features/inventory/domain/api_key.dart';
 import 'package:build_ai/features/inventory/domain/item.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions, SupabaseClient;
@@ -137,17 +138,28 @@ class ItemRepository {
   }
 
   Future<String> exportCsv(String shopId) async {
-    final items = await _client
-        .from('items')
-        .select('id, external_id, name, type, category, description, price, stock, is_active')
-        .eq('shop_id', shopId)
-        .order('name')
-        .limit(5000);
-    final costs = await _client
-        .from('items_private')
-        .select('item_id, cost_price')
-        .eq('shop_id', shopId)
-        .limit(5000);
+    // Read in pages of 1000: one request asking for 5000 got 1000 rows without a word, so a bigger catalogue was cut
+    // short, and the unordered cost list did not even hold the costs of the items that were exported. Both lists
+    // have a total order (the id breaks ties between equal names), or a page could repeat or skip a row.
+    final items = await fetchPaged<Map<String, dynamic>>(
+      max: 5000,
+      fetchPage: (from, to) => _client
+          .from('items')
+          .select('id, external_id, name, type, category, description, price, stock, is_active')
+          .eq('shop_id', shopId)
+          .order('name')
+          .order('id')
+          .range(from, to),
+    );
+    final costs = await fetchPaged<Map<String, dynamic>>(
+      max: 5000,
+      fetchPage: (from, to) => _client
+          .from('items_private')
+          .select('item_id, cost_price')
+          .eq('shop_id', shopId)
+          .order('item_id')
+          .range(from, to),
+    );
     final costById = <String, num?>{
       for (final c in costs) c['item_id'] as String: c['cost_price'] as num?,
     };
